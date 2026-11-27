@@ -216,12 +216,17 @@ async function renderReports(main) {
   main.innerHTML += `<div class="card"><h2>${t('weekly')}</h2><p class="muted">${wr.from} → ${wr.to}</p>
   <div class="grid3"><div class="stat"><div class="muted">${t('income')}</div><div class="v pos">${fmt(wr.income)}</div></div><div class="stat"><div class="muted">${t('expense')}</div><div class="v neg">${fmt(wr.expense)}</div></div><div class="stat"><div class="muted">${t('remaining')}</div><div class="v">${fmt(wr.net)}</div></div></div>
   <pre style="white-space:pre-wrap;background:var(--surface2);padding:12px;border-radius:10px">${esc(wr.text)}</pre>
-  <button class="primary" id="expBtn3">${t('exportXlsx')}</button></div>
+  <button class="primary" id="expBtn3">${t('exportXlsx')}</button> <button class="ghost" id="sendMailBtn">${lang === 'ar' ? 'ابعت التقرير بالإيميل دلوقتي' : 'Email me this report now'}</button> <span id="sendMailMsg" class="muted"></span></div>
   <div class="card"><h2>${t('monthly')}</h2>
   <p>${lang === 'ar' ? 'الدخل' : 'Income'} ${fmt(mr.income)} — ${lang === 'ar' ? 'المصاريف' : 'Expenses'} ${fmt(mr.expense)} — ${lang === 'ar' ? 'الصافي' : 'Net'} ${fmt(mr.net)}</p>
   <h3>${lang === 'ar' ? 'اقتراحات' : 'Suggestions'}</h3>
   ${mr.suggestions.map((s) => `<p>• ${esc(s)}</p>`).join('')}</div>`;
   $('#expBtn3').onclick = () => { window.open(`/api/export.xlsx?year=${mr.year}&month=${mr.month}&token=${token}`, '_blank'); };
+  $('#sendMailBtn').onclick = async () => {
+    $('#sendMailMsg').textContent = lang === 'ar' ? 'بيبعت...' : 'Sending...';
+    try { const r = await api('/api/send-report', { method: 'POST', body: JSON.stringify({}) }); $('#sendMailMsg').textContent = (lang === 'ar' ? 'اتبعت على ' : 'Sent to ') + r.to; }
+    catch (e) { $('#sendMailMsg').textContent = (lang === 'ar' ? 'فشل الإرسال: ' : 'Send failed: ') + (e.message || e); }
+  };
 }
 function renderSettings(main) {
   const s = state.settings, sp = state.split;
