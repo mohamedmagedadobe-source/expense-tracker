@@ -127,7 +127,7 @@ async function issueCode(userId, kind) {
   }
   if (!delivered) console.log(`[auth-code] user=${userId} kind=${kind} code=${code}`);
   return { code, delivered };
-  
+}
 async function checkCode(userId, kind, code) {
   const row = await dbGet('SELECT * FROM auth_codes WHERE user_id=? AND kind=? AND code=? AND expires_at>datetime(\'now\')', userId, kind, String(code || '').trim());
   if (!row) return false;
