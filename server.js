@@ -15,7 +15,6 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use((req, res, next) => { ready.then(() => next()).catch(next); });
 
 const WALLETS = ['cash', 'visa', 'vodafone'];
-const OWNER_EMAIL = 'mohamedmagedf00@gmail.com';
 const GOAL_NAME = 'vndl';
 
 function err(res, status, message) { return res.status(status).json({ ok: false, error: message }); }
@@ -77,16 +76,6 @@ async function seedUserDefaults(userId) {
   await dbRun(`INSERT INTO settings (user_id, report_email) VALUES (?,?)`, userId, '');
   await dbRun('INSERT INTO goals (user_id, name, target, deadline, is_primary) VALUES (?,?,?,?,1)', userId, GOAL_NAME, 15000000, '2027-03-01');
 }
-async function seedOwner() {
-  const existing = await dbGet('SELECT * FROM users WHERE email=?', OWNER_EMAIL);
-  if (existing) return;
-  const info = await dbRun('INSERT INTO users (name, email, password_hash, is_admin, is_owner, verified, pending_claim) VALUES (?,?,?,?,?,0,1)', 'Mohamed Maged', OWNER_EMAIL, null, 1, 1);
-  const uid = info.lastInsertRowid;
-  await seedUserDefaults(uid);
-  const cat = await dbGet("SELECT id FROM categories WHERE user_id=? AND kind='income' AND name=?", uid, 'مرتب ماكنتوش');
-  await dbRun('INSERT INTO transactions (user_id, date, kind, category_id, category_name, merchant, wallet, amount, note) VALUES (?,?,?,?,?,?,?,?,?)',
-    uid, '2026-12-01', 'income', cat ? cat.id : null, 'مرتب ماكنتوش', 'Macintosh', 'cash', 2000000, '');
-}
 async function getUser(req) {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.query.token || '';
   if (!t) return null;
@@ -116,9 +105,29 @@ async function issueCode(userId, kind) {
   const exp = new Date(Date.now() + 15 * 60 * 1000).toISOString();
   await dbRun('DELETE FROM auth_codes WHERE user_id=? AND kind=?', userId, kind);
   await dbRun('INSERT INTO auth_codes (user_id, kind, code, expires_at) VALUES (?,?,?,?)', userId, kind, code, exp);
-  console.log(`[auth-code] user=${userId} kind=${kind} code=${code}`);
-  return { code, delivered: false };
-}
+  let delivered = false;
+  if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    try {
+      const nodemailer = require('nodemailer');
+      const transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST || 'smtp.gmail.com',
+        port: Number(process.env.SMTP_PORT || 587),
+        secure: false,
+        auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      });
+      const user = await dbGet('SELECT email FROM users WHERE id=?', userId);
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM || process.env.SMTP_USER,
+        to: user.email,
+        subject: kind === 'reset' ? 'Reset your password — Expense Tracker' : 'Your verification code — Expense Tracker',
+        text: `Your verification code is: ${code}\nIt expires in 15 minutes.`,
+      });
+      delivered = true;
+    } catch (e) { console.error('mail failed', e); }
+  }
+  if (!delivered) console.log(`[auth-code] user=${userId} kind=${kind} code=${code}`);
+  return { code, delivered };
+  
 async function checkCode(userId, kind, code) {
   const row = await dbGet('SELECT * FROM auth_codes WHERE user_id=? AND kind=? AND code=? AND expires_at>datetime(\'now\')', userId, kind, String(code || '').trim());
   if (!row) return false;
@@ -191,20 +200,22 @@ app.post('/api/signup', async (req, res) => {
   const name = String(b.name || '').trim();
   const email = normEmail(b.email);
   const pw = String(b.password || '');
-  if (!name || !/^\S+@\S+\.\S+$/.test(email) || pw.length < 6) return err(res, 400, 'ERR:BAD_DATA');
+  const birthdate = normDate(b.birthdate);
+  if (!name || !birthdate || !/^\S+@\S+\.\S+$/.test(email) || pw.length < 6 || (b.confirmPassword != null && String(b.confirmPassword) !== pw)) return err(res, 400, 'ERR:BAD_DATA');
   const existing = await dbGet('SELECT * FROM users WHERE email=?', email);
   if (existing) {
     // Resume an unfinished signup: same password -> fresh code, not a refusal.
     if (!existing.verified && existing.password_hash && bcrypt.compareSync(pw, existing.password_hash)) {
-      const { code } = await issueCode(existing.id, 'verify');
-      return res.json({ ok: true, resumed: true, userId: existing.id, devCode: code });
+      const { code, delivered } = await issueCode(existing.id, 'verify');
+      return res.json({ ok: true, resumed: true, userId: existing.id, ...(delivered ? {} : { devCode: code }) });
     }
     return err(res, 400, 'ERR:EMAIL_TAKEN');
   }
-  const info = await dbRun('INSERT INTO users (name, email, password_hash, is_admin, is_owner, verified, pending_claim) VALUES (?,?,?,0,0,0,0)', name, email, bcrypt.hashSync(pw, 10));
+  const first = !(await dbGet('SELECT id FROM users LIMIT 1'));
+  const info = await dbRun('INSERT INTO users (name, email, password_hash, birthdate, is_admin, is_owner, verified, pending_claim) VALUES (?,?,?,?,?,?,0,0)', name, email, bcrypt.hashSync(pw, 10), birthdate, first ? 1 : 0, first ? 1 : 0);
   await seedUserDefaults(info.lastInsertRowid);
-  const { code } = await issueCode(info.lastInsertRowid, 'verify');
-  res.json({ ok: true, userId: info.lastInsertRowid, devCode: code });
+  const { code, delivered } = await issueCode(info.lastInsertRowid, 'verify');
+  res.json({ ok: true, userId: info.lastInsertRowid, ...(delivered ? {} : { devCode: code }) });
 });
 app.post('/api/verify-email', async (req, res) => {
   const b = req.body || {};
@@ -219,8 +230,8 @@ app.post('/api/resend-verification', async (req, res) => {
   const u = await dbGet('SELECT * FROM users WHERE email=?', normEmail((req.body || {}).email));
   if (!u) return res.json({ ok: true });
   if (u.verified) return res.json({ ok: true });
-  const { code } = await issueCode(u.id, 'verify');
-  res.json({ ok: true, devCode: code });
+  const { code, delivered } = await issueCode(u.id, 'verify');
+  res.json({ ok: true, ...(delivered ? {} : { devCode: code }) });
 });
 app.post('/api/login', async (req, res) => {
   const b = req.body || {};
@@ -248,8 +259,8 @@ app.post('/api/logout', requireUser, async (req, res) => {
 app.post('/api/forgot-password', async (req, res) => {
   const u = await dbGet('SELECT * FROM users WHERE email=?', normEmail((req.body || {}).email));
   if (!u) return res.json({ ok: true });
-  const { code } = await issueCode(u.id, 'reset');
-  res.json({ ok: true, devCode: code });
+  const { code, delivered } = await issueCode(u.id, 'reset');
+  res.json({ ok: true, ...(delivered ? {} : { devCode: code }) });
 });
 app.post('/api/reset-password', async (req, res) => {
   const b = req.body || {};
@@ -712,7 +723,6 @@ app.get('/api/export.xlsx', requireUser, async (req, res) => {
 
 // SPA fallback
 app.get('*', async (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
-ready.then(() => seedOwner()).catch((e) => console.error('seed failed', e));
 if (require.main === module) {
   const PORT = Number(process.env.PORT) || 3000;
   app.listen(PORT, () => console.log(`Expense tracker listening on http://localhost:${PORT}`));
