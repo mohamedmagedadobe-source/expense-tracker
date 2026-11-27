@@ -1,0 +1,1 @@
+{"rewrites":[{"destination":{"service":"expense-tracker","type":"service"},"source":"/(.*)"}],"services":{"expense-tracker":{"buildCommand":"npm install","entrypoint":"server.js","root":"."}}}
