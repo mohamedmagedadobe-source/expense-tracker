@@ -502,19 +502,35 @@ function parseMessage(text, cats) {
   let date = cairoDate();
   if (/امبارح|أمس|yesterday/.test(low)) date = addDays(date, -1);
   else if (/أول امبارح|day before/.test(low)) date = addDays(date, -2);
-  // Category guess from keywords, else default for the kind.
   const catList = cats.filter((c) => c.kind === kind);
   let category = catList[0] ? catList[0].name : '';
   const guess = [
-    [/أوبر|ديدي|كريم|uber|didi|مواصلات|تاكسي|transport/, 'مواصلات'],
-    [/أكل|مطعم|اكل|food|اكل|قهوة/, 'أكل'],
-    [/لبس|ملابس|هدوم|clothes|zara/, 'لبس'],
+    [/أوبر|ديدي|كريم|uber|didi|مواصلات|تاكسي|transport|بنزين|مترو|أوتوبيس|أتوبيس|ميكروباص/, 'مواصلات'],
+    [/إيجار|ايجار|شقة|فواتير|كهربا|كهرباء|ميه|مياه|غاز|فاتورة/, 'إيجار وفواتير'],
+    [/اشتراك|نتفليكس|سبوتيفاي|شاهد|أنغامي|نتفلكس/, 'اشتراكات'],
+    [/سوبر ماركت|خضار|عيش|بقالة|ماركت|أكل|مطعم|اكل|food|قهوة/, 'أكل'],
+    [/لبس|ملابس|هدوم|حذاء|جزمة|شنطة|clothes|zara/, 'لبس'],
     [/جيم|gym/, 'جيم'], [/كورة|football/, 'كورة'],
+    [/سينما|خروجة|كافيه|خروجات/, 'خروجات'],
+    [/بلايستيشن|لعبة|ألعاب|games/, 'ترفيه'],
+    [/كورس|كتاب|تعلم|دورة|كورسات/, 'تطوير وشغل'],
+    [/صيدلية|دواء|علاج|دكتور|كشف/, 'أخرى'],
     [/ماكنتوش|macintosh/, 'مرتب ماكنتوش'],
     [/مرتب|salary/, 'مرتب'],
     [/فريلانس|freelance/, 'فريلانس'],
   ];
   for (const [re, name] of guess) if (re.test(low) && catList.some((c) => c.name === name)) { category = name; break; }
+  if (!merchant) {
+    let rest = t
+      .replace(/صرفت|دفعت|اشتريت|قبضت|دخل|حولت|spent|paid|bought|income|received|جنيه|ج\.م|egp/gi, '')
+      .replace(/[\d٠-٩]+(?:[.,][\d٠-٩]+)?\s*(?:ألف|k)?/g, '')
+      .replace(/كاش|فيزا|فودافون|محفظة|cash|visa|vodafone|wallet|card|كارت/gi, '')
+      .replace(/امبارح|أمس|أول امبارح|النهارده|اليوم|yesterday|today/gi, '')
+      .replace(/\s+(في|من|عند|على|لـ|ل|at|from|for|on)\s+/g, ' ')
+      .trim().replace(/^(في|من|عند|على|لـ)\s+/, '');
+    const keep = rest.split(/\s+/).filter((w) => w && w !== category).slice(0, 4);
+    if (keep.length) merchant = keep.join(' ');
+  }
   const categoryIsNew = category === '' || !catList.some((c) => c.name === category);
   return { kind, amount, category, categoryIsNew, merchant, wallet, date, note: '' };
 }
@@ -523,6 +539,113 @@ app.post('/api/parse-message', requireUser, async (req, res) => {
   res.json({ ok: true, draft: parseMessage((req.body || {}).text, cats) });
 });
 
+// ---- Smart local assistant (/api/chat) — NO external AI, NO key, NO cost ----
+// Talks like a friend (Egyptian Arabic) AND executes commands: answers
+// questions from the user's OWN data (this account only) and parses
+// transactions via parseMessage.
+app.post('/api/chat', requireUser, async (req, res) => {
+  const text = String((req.body || {}).text || '').trim();
+  if (!text) return err(res, 400, 'ERR:BAD_DATA');
+  const low = text.toLowerCase();
+  const cats = await dbAll('SELECT * FROM categories WHERE user_id=?', req.user.id);
+  const draft = parseMessage(text, cats);
+  const cym = cairoYM();
+  const today = cairoDate();
+  const egp = (n) => `${(n / 100).toLocaleString('en-US')} ج.م`;
+  const has = (...res) => res.some((re) => re.test(low));
+  const st = await userState(req.user.id);
+  const agg = await monthAggFor(req.user.id, cym.y, cym.m);
+  const topExp = (obj, n) => Object.entries(obj).filter(([, v]) => v.total < 0).sort((a, b) => Math.abs(b[1].total) - Math.abs(a[1].total)).slice(0, n);
+  const topInc = (obj, n) => Object.entries(obj).filter(([, v]) => v.total > 0).sort((a, b) => b[1].total - a[1].total).slice(0, n);
+  const sumKind = (rows, kind) => rows.reduce((s, t) => s + (t.kind === kind ? t.amount : 0), 0);
+  const isQuestion = /كام|قد ايه|قد إيه|ليه|ازاي|إزاي|فين|امتى|مين|ايه|إيه|هل|how|what|why|when|which/.test(low);
+  if (has(/^(سلام|هاي|هلا|اهلا|أهلا|ازيك|إزيك|صباح|مساء|هاى)/, /بتعمل ايه/, /ساعدني/, /ممكن تساعد/, /ايه اللي تقدر/, /إيه اللي تقدر/, /قدراتك/, /help|hello|hi\b/)) {
+    return res.json({ ok: true, source: 'local', reply: 'أهلاً يا محمد 👋 عامل إيه؟ أنا مساعدك في المصاريف — اسألني عن أي حاجة في فلوسك وهجاوبك من بياناتك انت بس، أو قولّي عملية وأنا أسجلها. جرّب: "صرفت كام الشهر ده؟" — "باقي كام؟" — "صرفت كام على أوبر؟" — "هدف vndl وصل كام؟"', draft: null });
+  }
+  if (draft.amount && !isQuestion && has(/صرفت|دفعت|اشتريت|قبضت|دخل|مرتب|حولت|spent|paid|income|bought|received/)) {
+    const kindWord = draft.kind === 'income' ? 'دخل' : 'مصروف';
+    return res.json({ ok: true, source: 'local', reply: `تمام يا محمد، ${kindWord} ${egp(draft.amount)}${draft.merchant ? ' — ' + draft.merchant : ''} — راجعها تحت ودوس حفظ.`, draft });
+  }
+  if (!draft.amount && !isQuestion && has(/صرفت|دفعت|اشتريت|قبضت|دخل|مرتب|حولت|spent|paid|income|bought|received/)) {
+    return res.json({ ok: true, source: 'local', reply: `تمام، ${draft.merchant || draft.category} — بس المبلغ كام؟ قولي الرقم وأنا أضيفها على طول.`, draft: null });
+  }
+  if (has(/هدف|vndl|فندل|التحويش|الهدف/)) {
+    const primary = st.goals.find((g) => g.is_primary);
+    if (!primary) return res.json({ ok: true, source: 'local', reply: 'مفيش هدف أساسي متسجل عندك دلوقتي — ضيف هدف من صفحة الأهداف.', draft: null });
+    const left = primary.target - primary.saved;
+    const needMonthly = Math.ceil(left / 3 / 100);
+    return res.json({ ok: true, source: 'local', reply: `هدف ${primary.name} ماشي تمام: جمعت ${egp(primary.saved)} من ${egp(primary.target)} — فاضل ${egp(left)}، يعني حوالي ${needMonthly.toLocaleString('en-US')} ج.م في الشهر وتوصل في معادك (${primary.deadline}).`, draft: null });
+  }
+  if (has(/محفظ|محافظ|رصيد/)) {
+    if (has(/فودافون|vodafone/)) return res.json({ ok: true, source: 'local', reply: `رصيد فودافون كاش: ${egp(st.wallets.vodafone)}.`, draft: null });
+    if (has(/فيزا|visa|كارت/)) return res.json({ ok: true, source: 'local', reply: `رصيد الفيزا: ${egp(st.wallets.visa)}.`, draft: null });
+    if (has(/كاش|cash/)) return res.json({ ok: true, source: 'local', reply: `رصيد الكاش: ${egp(st.wallets.cash)}.`, draft: null });
+    return res.json({ ok: true, source: 'local', reply: `معاك دلوقتي: كاش ${egp(st.wallets.cash)} — فيزا ${egp(st.wallets.visa)} — فودافون كاش ${egp(st.wallets.vodafone)} — الإجمالي ${egp(st.wallets.cash + st.wallets.visa + st.wallets.vodafone)}.`, draft: null });
+  }
+  if (has(/امبارح|أمس|yesterday/)) {
+    const d = addDays(today, -1);
+    const rows = st.transactions.filter((t) => t.date === d);
+    if (!rows.length) return res.json({ ok: true, source: 'local', reply: `امبارح (${d}) مفيش عمليات متسجلة.`, draft: null });
+    const top = rows.slice(0, 3).map((t) => `${t.kind === 'income' ? 'دخل' : 'مصروف'} ${egp(t.amount)} ${t.category_name || ''} ${t.merchant || ''}`).join('، ');
+    return res.json({ ok: true, source: 'local', reply: `امبارح (${d}) صرفت ${egp(sumKind(rows, 'expense'))} ودخل ${egp(sumKind(rows, 'income'))} — ${top}.`, draft: null });
+  }
+  if (has(/النهارده|اليوم|today/)) {
+    const rows = st.transactions.filter((t) => t.date === today);
+    if (!rows.length) return res.json({ ok: true, source: 'local', reply: `النهارده (${today}) لسه مفيش عمليات متسجلة.`, draft: null });
+    return res.json({ ok: true, source: 'local', reply: `النهارده (${today}) صرفت ${egp(sumKind(rows, 'expense'))} ودخل ${egp(sumKind(rows, 'income'))} في ${rows.length} عملية.`, draft: null });
+  }
+  if (has(/الأسبوع|الاسبوع|آخر 7|اخر 7|last 7|week/)) {
+    const from = addDays(today, -6);
+    const rows = st.transactions.filter((t) => t.date >= from && t.date <= today);
+    return res.json({ ok: true, source: 'local', reply: `آخر 7 أيام (${from} → ${today}) صرفت ${egp(sumKind(rows, 'expense'))} ودخل ${egp(sumKind(rows, 'income'))} — الصافي ${egp(sumKind(rows, 'income') - sumKind(rows, 'expense'))}.`, draft: null });
+  }
+  if (has(/الشهر اللي فات|الشهر الماضي|last month/)) {
+    let py = cym.y, pm = cym.m - 1;
+    if (pm === 0) { pm = 12; py -= 1; }
+    const pa = await monthAggFor(req.user.id, py, pm);
+    return res.json({ ok: true, source: 'local', reply: `الشهر اللي فات (${py}-${String(pm).padStart(2, '0')}): دخل ${egp(pa.income)} — مصاريف ${egp(pa.expense)} — الصافي ${egp(pa.net)}.`, draft: null });
+  }
+  const onM = low.match(/على\s+([^\s؟?]+)/);
+  if (has(/كام/) && onM) {
+    const rawWord = onM[1];
+    const word = MERCHANT_WORDS[rawWord] || MERCHANT_WORDS[rawWord.toLowerCase()] || rawWord;
+    const catHit = Object.entries(agg.byCategory).find(([k]) => k.includes(word) || word.includes(k));
+    if (catHit) return res.json({ ok: true, source: 'local', reply: `صرفت على ${catHit[0]} الشهر ده ${egp(Math.abs(catHit[1].total))} في ${catHit[1].count} عملية.`, draft: null });
+    const merHit = Object.entries(agg.byMerchant).find(([k]) => k.toLowerCase().includes(word.toLowerCase()) || k.toLowerCase().includes(rawWord.toLowerCase()) || word.toLowerCase().includes(k.toLowerCase()));
+    if (merHit) return res.json({ ok: true, source: 'local', reply: `صرفت على ${merHit[0]} الشهر ده ${egp(Math.abs(merHit[1].total))} في ${merHit[1].count} عملية.`, draft: null });
+    const tops = topExp(agg.byMerchant, 3).map(([k, v]) => `${k} ${egp(Math.abs(v.total))}`).join('، ');
+    return res.json({ ok: true, source: 'local', reply: `مصرفتش على ${rawWord} الشهر ده — أكتر جهات صرفت عليها: ${tops || 'لسه مفيش مصاريف الشهر ده'}.`, draft: null });
+  }
+  if (has(/أكبر|اكبر|أكتر حاجة|اكتر حاجة|أعلى مصروف|أعلى بند|biggest|largest|top/)) {
+    const tc = topExp(agg.byCategory, 1)[0];
+    const bigTx = st.transactions.filter((t) => t.kind === 'expense' && t.date.startsWith(`${cym.y}-${String(cym.m).padStart(2, '0')}`)).sort((a, b) => b.amount - a.amount)[0];
+    if (!tc && !bigTx) return res.json({ ok: true, source: 'local', reply: 'لسه مفيش مصاريف الشهر ده.', draft: null });
+    return res.json({ ok: true, source: 'local', reply: `أكبر حاجة صرفت عليها الشهر ده كانت ${tc ? `${tc[0]} (${egp(Math.abs(tc[1].total))})` : '—'}${bigTx ? ` — وأكبر عملية لوحدها: ${egp(bigTx.amount)} ${bigTx.category_name || ''} ${bigTx.merchant || ''} يوم ${bigTx.date}.` : ''}`, draft: null });
+  }
+  if (has(/دخل|قبضت|الداخل|income/)) {
+    const ti = topInc(agg.byCategory, 1)[0];
+    return res.json({ ok: true, source: 'local', reply: `دخل الشهر ده ${egp(agg.income)}${ti ? ` — أكبر مصدر دخل: ${ti[0]} (${egp(ti[1].total)}).` : ''}`, draft: null });
+  }
+  if (has(/تقسيم|التقسيمة|متقسمة|split/)) {
+    return res.json({ ok: true, source: 'local', reply: `بص، دخل الشهر (${egp(agg.income)}) متقسم كده: أساسيات ${egp(agg.allocations.essentials)} — تحويش ${egp(agg.allocations.savings)} — شخصي ${egp(agg.allocations.personal)} — تطوير ${egp(agg.allocations.development)}.`, draft: null });
+  }
+  if (has(/كام عملية|عدد العمليات/)) {
+    return res.json({ ok: true, source: 'local', reply: `عملت ${agg.rows.length} عملية الشهر ده.`, draft: null });
+  }
+  if (has(/نصيح|أوفر|اوفر|اقلل|قلل|وفّر|وفر|نصيحة/)) {
+    const tc = topExp(agg.byCategory, 1)[0];
+    const over = agg.spent.essentials > agg.allocations.essentials;
+    return res.json({ ok: true, source: 'local', reply: `بص يا صاحبي: ${tc ? `أكبر تسريب عندك هو ${tc[0]} (${egp(Math.abs(tc[1].total))}) — لو قللت منه 20% توفر حوالي ${egp(Math.abs(tc[1].total) * 0.2)}.` : 'لسه مفيش مصاريف الشهر ده.'}${over ? ' والأساسيات عدت ميزانيتها، راجع الأكل والمواصلات.' : ''}`, draft: null });
+  }
+  if (has(/صرفت|مصاريف|المصاريف|الخارج|expense|spent/)) {
+    const tc = topExp(agg.byCategory, 1)[0];
+    return res.json({ ok: true, source: 'local', reply: `بص يا محمد، الشهر ده صرفت ${egp(agg.expense)}${tc ? `، وأكبر بند كان ${tc[0]} (${egp(Math.abs(tc[1].total))}).` : '.'} دخلك ${egp(agg.income)} والصافي ${egp(agg.net)}.`, draft: null });
+  }
+  if (has(/باقي|الباقي|الصافي|المتبقي|معايا كام|remaining|net|balance/)) {
+    return res.json({ ok: true, source: 'local', reply: `الصافي بتاع الشهر ده ${egp(agg.net)} — ومعاك في المحافظ: كاش ${egp(st.wallets.cash)}، فيزا ${egp(st.wallets.visa)}، فودافون كاش ${egp(st.wallets.vodafone)}.`, draft: null });
+  }
+  return res.json({ ok: true, source: 'local', reply: 'مش فاهم قصدك بالظبط يا محمد — جرّب تسألني: "صرفت كام الشهر ده؟" أو "باقي كام؟" أو "صرفت كام على أوبر؟" أو "هدف vndl وصل كام؟"، أو قول عملية: "صرفت 200 أوبر كاش".', draft: draft.amount ? draft : null });
+});
 // ---- Reports ----
 function reportText(lang, data) {
   const ar = lang !== 'en';
