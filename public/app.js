@@ -7,7 +7,7 @@ const I18N = {
 let lang = localStorage.getItem('exp_lang') || 'ar';
 let theme = localStorage.getItem('exp_theme') || 'dark';
 let token = localStorage.getItem('exp_token') || '';
-let state = null, monthData = null, tab = 'home';
+let state = null, monthData = null, tab = 'home', voiceRec = null;
 let viewYM = null;
 const t = (k) => (I18N[lang] || I18N.ar)[k] || k;
 const fmt = (minor) => (minor / 100).toLocaleString('en-US');
@@ -47,9 +47,7 @@ function render() {
   const tabs = [['home', t('home')], ['tx', t('tx')], ['analysis', t('analysis')], ['goals', t('goals')], ['assistant', t('assistant')], ['reports', t('reports')], ['settings', t('settings')]];
   if (state.user.isAdmin) tabs.push(['admin', t('admin')]);
   let html = `<div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
-  document.querySelectorAll('.tabs button').forEach(() => {});
   main.innerHTML = html;
-  main.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
   if (tab === 'home') renderHome(main);
   else if (tab === 'tx') renderTx(main);
   else if (tab === 'analysis') renderAnalysis(main);
@@ -58,6 +56,7 @@ function render() {
   else if (tab === 'reports') renderReports(main);
   else if (tab === 'settings') renderSettings(main);
   else if (tab === 'admin') renderAdmin(main);
+  main.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
 }
 function renderAuth(main) {
   main.innerHTML = `<div class="card"><h1>${t('app')}</h1><p class="muted">${lang === 'ar' ? 'سجل دخول أو اعمل أكونت جديد — كل واحد بياناته لوحده.' : 'Login or create an account — everyone sees only their own data.'}</p>
@@ -184,6 +183,7 @@ function renderAssistant(main) {
   $('#parseBtn').onclick = async () => {
     const r = await api('/api/parse-message', { method: 'POST', body: JSON.stringify({ text: $('#chatText').value }) });
     const d = r.draft;
+    if (!d.amount) { $('#draftBox').innerHTML = `<div class="card"><p>${lang === 'ar' ? 'مقدرتش أفهم المبلغ من الجملة دي — دي سؤال مش عملية. اكتب العملية بالمبلغ، مثال: صرفت 200 أوبر كاش' : 'I could not find an amount in that sentence — that looks like a question, not a transaction. Type it with an amount, e.g. spent 200 Uber cash'}</p></div>`; return; }
     $('#draftBox').innerHTML = `<div class="card"><h3>${lang === 'ar' ? 'راجع العملية قبل الحفظ' : 'Review before saving'}</h3>
     <p>${d.kind === 'income' ? t('income') : t('expense')} — <b>${d.amount ? fmt(d.amount) : '؟'}</b> — ${esc(d.category)} ${d.merchant ? '· ' + esc(d.merchant) : ''} — ${walletLabel(d.wallet)} — ${d.date}</p>
     <label>${t('amount')}</label><input id="dAmount" type="number" value="${d.amount ? d.amount / 100 : ''}">
@@ -191,17 +191,23 @@ function renderAssistant(main) {
     <label>${t('merchant')}</label><input id="dMer" value="${esc(d.merchant)}">
     <button class="primary" id="dSave">${t('save')}</button></div>`;
     $('#dSave').onclick = async () => {
-      await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: d.kind, amount: Number($('#dAmount').value) * 100, categoryName: $('#dCat').value, merchant: $('#dMer').value, wallet: d.wallet, date: d.date }) });
+      const amt = Number($('#dAmount').value) * 100;
+    if (!amt || amt <= 0) { return; }
+    await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: d.kind, amount: amt, categoryName: $('#dCat').value, merchant: $('#dMer').value, wallet: d.wallet, date: d.date }) });
       viewYM = d.date.slice(0, 7); await load(); tab = 'home'; render();
     };
   };
   $('#voiceBtn').onclick = () => {
+    if (voiceRec) { try { voiceRec.stop(); } catch (e) {} voiceRec = null; return; }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { $('#voiceNote').textContent = lang === 'ar' ? 'المتصفح ده مش بيدعم التسجيل الصوتي، اكتب العملية' : 'This browser does not support voice input, please type instead'; return; }
     const rec = new SR(); rec.lang = 'ar-EG'; rec.interimResults = false;
-    rec.onresult = (e) => { $('#chatText').value = e.results[0][0].transcript; };
-    rec.onerror = () => { $('#voiceNote').textContent = lang === 'ar' ? 'التسجيل مشتغلش، جرب الكتابة' : 'Voice recording failed, try typing'; };
-    rec.start();
+    rec.onstart = () => { $('#voiceNote').textContent = lang === 'ar' ? 'بيسمع... قول العملية دلوقتي' : 'Listening... speak now'; $('#voiceBtn').textContent = lang === 'ar' ? 'ايقاف التسجيل' : 'Stop'; };
+    rec.onresult = (e) => { $('#chatText').value = e.results[0][0].transcript; $('#voiceNote').textContent = lang === 'ar' ? 'تمام، دوس "افهم العملية" للمراجعة قبل الحفظ' : 'Got it, tap Parse to review before saving'; };
+    rec.onerror = (e) => { $('#voiceNote').textContent = lang === 'ar' ? 'التسجيل مشتغلش — اسمح للمايك من إعدادات المتصفح أو اكتب العملية' : 'Voice recording failed — allow the mic in browser settings or type instead'; };
+    rec.onend = () => { voiceRec = null; $('#voiceBtn').textContent = '🎤 ' + (lang === 'ar' ? 'تسجيل صوت' : 'Voice'); };
+    voiceRec = rec;
+    try { rec.start(); } catch (e) { voiceRec = null; $('#voiceNote').textContent = lang === 'ar' ? 'التسجيل مشتغلش، جرب الكتابة' : 'Voice recording failed, try typing'; }
   };
 }
 async function renderReports(main) {

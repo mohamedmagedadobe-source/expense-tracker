@@ -74,7 +74,6 @@ async function seedUserDefaults(userId) {
     await dbRun('INSERT INTO categories (user_id, kind, name, bucket, is_default) VALUES (?,?,?,?,1)', userId, kind, name, bucket);
   }
   await dbRun(`INSERT INTO settings (user_id, report_email) VALUES (?,?)`, userId, '');
-  await dbRun('INSERT INTO goals (user_id, name, target, deadline, is_primary) VALUES (?,?,?,?,1)', userId, GOAL_NAME, 15000000, '2027-03-01');
 }
 async function getUser(req) {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.query.token || '';
@@ -553,7 +552,7 @@ app.get('/api/weekly-report', requireUser, async (req, res) => {
   }
   const alloc = splitOf(income, st.split);
   const primary = st.goals.find((g) => g.is_primary);
-  const data = { from, to, income, expense, net: income - expense, byCategory: byCat, byMerchant: byMer, wallets: st.wallets, split: st.split, allocations: alloc, goalName: primary ? primary.name : GOAL_NAME, goalSaved: primary ? primary.saved : 0, goalTarget: primary ? primary.target : 15000000 };
+  const data = { from, to, income, expense, net: income - expense, byCategory: byCat, byMerchant: byMer, wallets: st.wallets, split: st.split, allocations: alloc, goalName: primary ? primary.name : '', goalSaved: primary ? primary.saved : 0, goalTarget: primary ? primary.target : 0 };
   res.json({ ok: true, ...data, text: reportText(lang, data) });
 });
 app.get('/api/monthly-report', requireUser, async (req, res) => {
