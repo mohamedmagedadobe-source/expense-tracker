@@ -1,8 +1,8 @@
 // Expense tracker frontend — Arabic-first, EN toggle, dark/light, per-device prefs.
 const $ = (s) => document.querySelector(s);
 const I18N = {
-  ar: { app: '💰 نظام المصاريف', login: 'تسجيل الدخول', signup: 'إنشاء أكونت جديد', name: 'الاسم', email: 'الإيميل', password: 'الباسورد', forgot: 'نسيت الباسورد؟', verify: 'تأكيد الإيميل', code: 'كود التأكيد (6 أرقام)', send: 'إرسال', home: 'الرئيسية', tx: 'العمليات', analysis: 'التحليل', goals: 'الأهداف', assistant: 'المساعد', reports: 'التقارير', settings: 'الإعدادات', admin: 'إدارة الأكونتات', income: 'الداخل', expense: 'الخارج', remaining: 'المتبقي', addTx: 'إضافة عملية', addIncome: 'إضافة دخل', addExpense: 'إضافة مصروف', amount: 'المبلغ (ج.م)', category: 'التصنيف', merchant: 'دفعت لمين؟ / اسم الشركة أو الشخص', wallet: 'المحفظة', date: 'التاريخ', note: 'ملاحظة', cash: 'كاش', visa: 'فيزا', vodafone: 'فودافون كاش', save: 'حفظ', cancel: 'إلغاء', exportXlsx: 'تصدير شيت إكسيل', weekly: 'التقرير الأسبوعي', monthly: 'التقرير الشهري', logout: 'خروج' },
-  en: { app: '💰 Expense Tracker', login: 'Login', signup: 'Create account', name: 'Name', email: 'Email', password: 'Password', forgot: 'Forgot password?', verify: 'Verify email', code: 'Verification code (6 digits)', send: 'Send', home: 'Home', tx: 'Transactions', analysis: 'Analysis', goals: 'Goals', assistant: 'Assistant', reports: 'Reports', settings: 'Settings', admin: 'Manage accounts', income: 'Income', expense: 'Expenses', remaining: 'Remaining', addTx: 'Add transaction', addIncome: 'Add income', addExpense: 'Add expense', amount: 'Amount (EGP)', category: 'Category', merchant: 'Paid to / company or person', wallet: 'Wallet', date: 'Date', note: 'Note', cash: 'Cash', visa: 'Visa', vodafone: 'Vodafone Cash', save: 'Save', cancel: 'Cancel', exportXlsx: 'Export Excel sheet', weekly: 'Weekly report', monthly: 'Monthly report', logout: 'Logout' },
+  ar: { app: '💰 نظام المصاريف', login: 'تسجيل الدخول', signup: 'إنشاء أكونت جديد', name: 'الاسم', email: 'الإيميل', password: 'الباسورد', confirmPassword: 'أكد الباسورد', birthdate: 'تاريخ الميلاد', forgot: 'نسيت الباسورد؟', verify: 'تأكيد الإيميل', code: 'كود التأكيد (6 أرقام)', send: 'إرسال', home: 'الرئيسية', tx: 'العمليات', analysis: 'التحليل', goals: 'الأهداف', assistant: 'المساعد', reports: 'التقارير', settings: 'الإعدادات', admin: 'إدارة الأكونتات', income: 'الداخل', expense: 'الخارج', remaining: 'المتبقي', addTx: 'إضافة عملية', addIncome: 'إضافة دخل', addExpense: 'إضافة مصروف', amount: 'المبلغ (ج.م)', category: 'التصنيف', merchant: 'دفعت لمين؟ / اسم الشركة أو الشخص', wallet: 'المحفظة', date: 'التاريخ', note: 'ملاحظة', cash: 'كاش', visa: 'فيزا', vodafone: 'فودافون كاش', save: 'حفظ', cancel: 'إلغاء', exportXlsx: 'تصدير شيت إكسيل', weekly: 'التقرير الأسبوعي', monthly: 'التقرير الشهري', logout: 'خروج' },
+  en: { app: '💰 Expense Tracker', login: 'Login', signup: 'Create account', name: 'Name', email: 'Email', password: 'Password', confirmPassword: 'Confirm password', birthdate: 'Date of birth', forgot: 'Forgot password?', verify: 'Verify email', code: 'Verification code (6 digits)', send: 'Send', home: 'Home', tx: 'Transactions', analysis: 'Analysis', goals: 'Goals', assistant: 'Assistant', reports: 'Reports', settings: 'Settings', admin: 'Manage accounts', income: 'Income', expense: 'Expenses', remaining: 'Remaining', addTx: 'Add transaction', addIncome: 'Add income', addExpense: 'Add expense', amount: 'Amount (EGP)', category: 'Category', merchant: 'Paid to / company or person', wallet: 'Wallet', date: 'Date', note: 'Note', cash: 'Cash', visa: 'Visa', vodafone: 'Vodafone Cash', save: 'Save', cancel: 'Cancel', exportXlsx: 'Export Excel sheet', weekly: 'Weekly report', monthly: 'Monthly report', logout: 'Logout' },
 };
 let lang = localStorage.getItem('exp_lang') || 'ar';
 let theme = localStorage.getItem('exp_theme') || 'dark';
@@ -63,8 +63,10 @@ function renderAuth(main) {
   main.innerHTML = `<div class="card"><h1>${t('app')}</h1><p class="muted">${lang === 'ar' ? 'سجل دخول أو اعمل أكونت جديد — كل واحد بياناته لوحده.' : 'Login or create an account — everyone sees only their own data.'}</p>
   <div id="authErr"></div>
   <label>${t('name')}</label><input id="aName" placeholder="Mohamed Maged">
+  <label>${t('birthdate')}</label><input id="aBirth" type="date">
   <label>${t('email')}</label><input id="aEmail" type="email" placeholder="name@gmail.com">
   <label>${t('password')}</label><input id="aPass" type="password" placeholder="••••••">
+  <label>${t('confirmPassword')}</label><input id="aPass2" type="password" placeholder="••••••">
   <p class="muted">${lang === 'ar' ? '6 حروف على الأقل' : 'At least 6 characters'}</p>
   <button class="primary" id="doLogin">${t('login')}</button>
   <div style="height:8px"></div><button class="primary" id="doSignup" style="background:#222">${t('signup')}</button>
@@ -78,20 +80,21 @@ function renderAuth(main) {
     catch (e) { showErr(e); }
   };
   $('#doSignup').onclick = async () => {
+    if ($('#aPass').value !== $('#aPass2').value) return showErr(lang === 'ar' ? 'الباسورد مش متطابق' : 'Passwords do not match');
     try {
-      const r = await api('/api/signup', { method: 'POST', body: JSON.stringify({ name: $('#aName').value, email: $('#aEmail').value, password: $('#aPass').value }) });
+      const r = await api('/api/signup', { method: 'POST', body: JSON.stringify({ name: $('#aName').value, birthdate: $('#aBirth').value, email: $('#aEmail').value, password: $('#aPass').value, confirmPassword: $('#aPass2').value }) });
       $('#verifyBox').style.display = '';
-      if (r.devCode) $('#devCode').textContent = (lang === 'ar' ? 'كود التأكيد (لأن الإيميل لسه مش متظبط): ' : 'Verification code (email not configured yet): ') + r.devCode;
+      $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email';
     } catch (e) { showErr(e); }
   };
   $('#doVerify').onclick = async () => {
     try { const r = await api('/api/verify-email', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, code: $('#vCode').value }) }); token = r.token; localStorage.setItem('exp_token', token); await load(); }
     catch (e) { showErr(e); }
   };
-  $('#doResend').onclick = async () => { const r = await api('/api/resend-verification', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); if (r.devCode) $('#devCode').textContent = 'Code: ' + r.devCode; };
+  $('#doResend').onclick = async () => { const r = await api('/api/resend-verification', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email'; };
   $('#doForgot').onclick = async (e) => {
     e.preventDefault();
-    try { const r = await api('/api/forgot-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#resetBox').style.display = ''; if (r.devCode) $('#devCode').textContent = 'Code: ' + r.devCode; }
+    try { const r = await api('/api/forgot-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#resetBox').style.display = ''; $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email'; }
     catch (err) { showErr(err); }
   };
   $('#doReset').onclick = async () => {
