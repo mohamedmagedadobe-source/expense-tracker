@@ -1,0 +1,274 @@
+// Expense tracker frontend — Arabic-first, EN toggle, dark/light, per-device prefs.
+const $ = (s) => document.querySelector(s);
+const I18N = {
+  ar: { app: '💰 نظام المصاريف', login: 'تسجيل الدخول', signup: 'إنشاء أكونت جديد', name: 'الاسم', email: 'الإيميل', password: 'الباسورد', forgot: 'نسيت الباسورد؟', verify: 'تأكيد الإيميل', code: 'كود التأكيد (6 أرقام)', send: 'إرسال', home: 'الرئيسية', tx: 'العمليات', analysis: 'التحليل', goals: 'الأهداف', assistant: 'المساعد', reports: 'التقارير', settings: 'الإعدادات', admin: 'إدارة الأكونتات', income: 'الداخل', expense: 'الخارج', remaining: 'المتبقي', addTx: 'إضافة عملية', addIncome: 'إضافة دخل', addExpense: 'إضافة مصروف', amount: 'المبلغ (ج.م)', category: 'التصنيف', merchant: 'دفعت لمين؟ / اسم الشركة أو الشخص', wallet: 'المحفظة', date: 'التاريخ', note: 'ملاحظة', cash: 'كاش', visa: 'فيزا', vodafone: 'فودافون كاش', save: 'حفظ', cancel: 'إلغاء', exportXlsx: 'تصدير شيت إكسيل', weekly: 'التقرير الأسبوعي', monthly: 'التقرير الشهري', logout: 'خروج' },
+  en: { app: '💰 Expense Tracker', login: 'Login', signup: 'Create account', name: 'Name', email: 'Email', password: 'Password', forgot: 'Forgot password?', verify: 'Verify email', code: 'Verification code (6 digits)', send: 'Send', home: 'Home', tx: 'Transactions', analysis: 'Analysis', goals: 'Goals', assistant: 'Assistant', reports: 'Reports', settings: 'Settings', admin: 'Manage accounts', income: 'Income', expense: 'Expenses', remaining: 'Remaining', addTx: 'Add transaction', addIncome: 'Add income', addExpense: 'Add expense', amount: 'Amount (EGP)', category: 'Category', merchant: 'Paid to / company or person', wallet: 'Wallet', date: 'Date', note: 'Note', cash: 'Cash', visa: 'Visa', vodafone: 'Vodafone Cash', save: 'Save', cancel: 'Cancel', exportXlsx: 'Export Excel sheet', weekly: 'Weekly report', monthly: 'Monthly report', logout: 'Logout' },
+};
+let lang = localStorage.getItem('exp_lang') || 'ar';
+let theme = localStorage.getItem('exp_theme') || 'dark';
+let token = localStorage.getItem('exp_token') || '';
+let state = null, monthData = null, tab = 'home';
+let viewYM = null;
+const t = (k) => (I18N[lang] || I18N.ar)[k] || k;
+const fmt = (minor) => (minor / 100).toLocaleString('en-US');
+const fmtDate = (d) => d;
+function applyChrome() {
+  document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.body.setAttribute('data-theme', theme);
+  $('#brandName').textContent = t('app');
+  $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'عربي';
+  $('#themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+  $('#logoutBtn').textContent = t('logout'); $('#logoutBtn').style.display = token ? '' : 'none';
+}
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'ERR');
+  return data;
+}
+async function load() {
+  state = await api('/api/state');
+  const now = new Date();
+  const months = state.activityMonths || [];
+  if (!viewYM) viewYM = months.length ? months[months.length - 1] : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const [y, m] = viewYM.split('-').map(Number);
+  monthData = await api(`/api/month?year=${y}&month=${m}`);
+  if (state.user && state.user.avatarKey) { const im = $('#avatarImg'); im.src = '/api/avatar/' + state.user.avatarKey; im.style.display = ''; }
+  render();
+}
+function walletLabel(w) { return w === 'cash' ? t('cash') : w === 'visa' ? t('visa') : t('vodafone'); }
+function esc(s) { return String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+function render() {
+  applyChrome();
+  const main = $('#main');
+  if (!token || !state) return renderAuth(main);
+  const tabs = [['home', t('home')], ['tx', t('tx')], ['analysis', t('analysis')], ['goals', t('goals')], ['assistant', t('assistant')], ['reports', t('reports')], ['settings', t('settings')]];
+  if (state.user.isAdmin) tabs.push(['admin', t('admin')]);
+  let html = `<div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  document.querySelectorAll('.tabs button').forEach(() => {});
+  main.innerHTML = html;
+  main.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
+  if (tab === 'home') renderHome(main);
+  else if (tab === 'tx') renderTx(main);
+  else if (tab === 'analysis') renderAnalysis(main);
+  else if (tab === 'goals') renderGoals(main);
+  else if (tab === 'assistant') renderAssistant(main);
+  else if (tab === 'reports') renderReports(main);
+  else if (tab === 'settings') renderSettings(main);
+  else if (tab === 'admin') renderAdmin(main);
+}
+function renderAuth(main) {
+  main.innerHTML = `<div class="card"><h1>${t('app')}</h1><p class="muted">${lang === 'ar' ? 'سجل دخول أو اعمل أكونت جديد — كل واحد بياناته لوحده.' : 'Login or create an account — everyone sees only their own data.'}</p>
+  <div id="authErr"></div>
+  <label>${t('name')}</label><input id="aName" placeholder="Mohamed Maged">
+  <label>${t('email')}</label><input id="aEmail" type="email" placeholder="name@gmail.com">
+  <label>${t('password')}</label><input id="aPass" type="password" placeholder="••••••">
+  <p class="muted">${lang === 'ar' ? '6 حروف على الأقل' : 'At least 6 characters'}</p>
+  <button class="primary" id="doLogin">${t('login')}</button>
+  <div style="height:8px"></div><button class="primary" id="doSignup" style="background:#222">${t('signup')}</button>
+  <p><a href="#" id="doForgot">${t('forgot')}</a></p>
+  <div id="verifyBox" style="display:none"><label>${t('code')}</label><input id="vCode" maxlength="6"><button class="primary" id="doVerify">${t('verify')}</button> <button class="ghost" id="doResend">${lang === 'ar' ? 'إعادة إرسال الكود' : 'Resend code'}</button></div>
+  <div id="resetBox" style="display:none"><label>${t('code')}</label><input id="rCode" maxlength="6"><label>${t('password')}</label><input id="rPass" type="password"><button class="primary" id="doReset">${lang === 'ar' ? 'تعيين باسورد جديد' : 'Set new password'}</button></div>
+  <p class="muted" id="devCode"></p></div>`;
+  const showErr = (e) => { $('#authErr').innerHTML = `<div class="err">${esc(e.message || e)}</div>`; };
+  $('#doLogin').onclick = async () => {
+    try { const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value }) }); token = r.token; localStorage.setItem('exp_token', token); await load(); }
+    catch (e) { showErr(e); }
+  };
+  $('#doSignup').onclick = async () => {
+    try {
+      const r = await api('/api/signup', { method: 'POST', body: JSON.stringify({ name: $('#aName').value, email: $('#aEmail').value, password: $('#aPass').value }) });
+      $('#verifyBox').style.display = '';
+      if (r.devCode) $('#devCode').textContent = (lang === 'ar' ? 'كود التأكيد (لأن الإيميل لسه مش متظبط): ' : 'Verification code (email not configured yet): ') + r.devCode;
+    } catch (e) { showErr(e); }
+  };
+  $('#doVerify').onclick = async () => {
+    try { const r = await api('/api/verify-email', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, code: $('#vCode').value }) }); token = r.token; localStorage.setItem('exp_token', token); await load(); }
+    catch (e) { showErr(e); }
+  };
+  $('#doResend').onclick = async () => { const r = await api('/api/resend-verification', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); if (r.devCode) $('#devCode').textContent = 'Code: ' + r.devCode; };
+  $('#doForgot').onclick = async (e) => {
+    e.preventDefault();
+    try { const r = await api('/api/forgot-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#resetBox').style.display = ''; if (r.devCode) $('#devCode').textContent = 'Code: ' + r.devCode; }
+    catch (err) { showErr(err); }
+  };
+  $('#doReset').onclick = async () => {
+    try { await api('/api/reset-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, code: $('#rCode').value, password: $('#rPass').value }) }); $('#authErr').innerHTML = `<div class="okmsg">${lang === 'ar' ? 'تم تغيير الباسورد، سجل دخول دلوقتي' : 'Password changed, login now'}</div>`; }
+    catch (e) { showErr(e); }
+  };
+}
+function renderHome(main) {
+  const m = monthData, s = state;
+  const primary = s.goals.find((g) => g.is_primary);
+  main.innerHTML += `<div class="card"><h2>${t('home')} — ${m.year}-${String(m.month).padStart(2, '0')}</h2>
+  <div class="grid3">
+    <div class="stat"><div class="muted">${t('income')}</div><div class="v pos">${fmt(m.income)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</div></div>
+    <div class="stat"><div class="muted">${t('expense')}</div><div class="v neg">${fmt(m.expense)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</div></div>
+    <div class="stat"><div class="muted">${t('remaining')}</div><div class="v">${fmt(m.net)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</div></div>
+  </div>
+  <h3>${lang === 'ar' ? 'أرصدة المحافظ' : 'Wallet balances'}</h3>
+  <div class="grid3">${Object.entries(s.wallets).map(([w, v]) => `<div class="stat"><div class="muted">${walletLabel(w)}</div><div class="v">${fmt(v)}</div></div>`).join('')}</div>
+  ${primary ? `<h3>${esc(primary.name)} — ${fmt(primary.saved)} / ${fmt(primary.target)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</h3><div class="progress"><i style="width:${Math.min(100, primary.saved / primary.target * 100)}%"></i></div><p class="muted">${lang === 'ar' ? 'فاضل' : 'Remaining'} ${fmt(primary.target - primary.saved)} — ${primary.deadline}</p>` : ''}
+  <h3>${lang === 'ar' ? 'تقسيمة دخل الشهر (أوتوماتيك)' : 'This month income split (automatic)'}</h3>
+  ${[['essentials', lang === 'ar' ? 'أساسيات' : 'Essentials', m.allocations.essentials, m.spent.essentials], ['savings', lang === 'ar' ? 'تحويش' : 'Savings', m.allocations.savings, 0], ['personal', lang === 'ar' ? 'شخصي ومتعة' : 'Personal', m.allocations.personal, m.spent.personal], ['development', lang === 'ar' ? 'تطوير وشغل' : 'Development', m.allocations.development, m.spent.development]].map(([k, l, alloc, spent]) => `<div class="row"><div>${l} (${s.split[k]}%)<div class="muted">${lang === 'ar' ? 'صرفت' : 'Spent'} ${fmt(spent)} — ${lang === 'ar' ? 'فاضل' : 'Left'} ${fmt(alloc - spent)}</div></div><b>${fmt(alloc)}</b></div>`).join('')}
+  <div style="height:10px"></div>
+  <button class="primary" id="expBtn">${t('exportXlsx')}</button>
+  <div style="height:8px"></div>
+  <button class="ghost" id="addInc">${t('addIncome')}</button> <button class="ghost" id="addExp">${t('addExpense')}</button>
+  </div>`;
+  $('#expBtn').onclick = () => { window.open(`/api/export.xlsx?year=${m.year}&month=${m.month}&token=${token}`, '_blank'); };
+  $('#addInc').onclick = () => { tab = 'tx'; render(); setTimeout(() => { const k = document.querySelector('#txKind'); if (k) k.value = 'income'; }, 0); };
+  $('#addExp').onclick = () => { tab = 'tx'; render(); };
+}
+function txFormHTML() {
+  const cats = state.categories;
+  const inc = cats.filter((c) => c.kind === 'income').map((c) => `<option>${esc(c.name)}</option>`).join('');
+  const exp = cats.filter((c) => c.kind === 'expense').map((c) => `<option>${esc(c.name)}</option>`).join('');
+  return `<div class="card"><h2>${t('addTx')}</h2>
+  <label>${lang === 'ar' ? 'النوع' : 'Type'}</label><select id="txKind"><option value="expense">${t('expense')}</option><option value="income">${t('income')}</option></select>
+  <label>${t('amount')}</label><input id="txAmount" type="number" min="0" step="any">
+  <label>${t('category')}</label><select id="txCat">${exp}</select>
+  <label>${t('merchant')}</label><input id="txMerchant" placeholder="Uber / DiDi / Zara">
+  <label>${t('wallet')}</label><select id="txWallet"><option value="cash">${t('cash')}</option><option value="visa">${t('visa')}</option><option value="vodafone">${t('vodafone')}</option></select>
+  <label>${t('date')}</label><input id="txDate" type="date" value="${viewYM}-01">
+  <label>${t('note')}</label><input id="txNote">
+  <div id="txMsg"></div><button class="primary" id="txSave">${t('save')}</button></div>`;
+}
+function renderTx(main) {
+  const m = monthData;
+  main.innerHTML += txFormHTML();
+  main.innerHTML += `<div class="card"><h2>${lang === 'ar' ? 'عمليات الشهر' : 'Month operations'} — ${m.year}-${String(m.month).padStart(2, '0')}</h2>
+  <label>${lang === 'ar' ? 'الشهر' : 'Month'}</label><input id="monthPick" type="month" value="${viewYM}">
+  ${m.rows.length ? m.rows.map((r) => `<div class="row"><div><b>${esc(r.category_name)}</b> ${r.merchant ? '· ' + esc(r.merchant) : ''}<div class="muted">${r.date} · ${walletLabel(r.wallet)}${r.note ? ' · ' + esc(r.note) : ''}</div></div><div class="${r.kind === 'income' ? 'pos' : 'neg'}">${r.kind === 'income' ? '+' : '−'} ${fmt(r.amount)}</div><button class="danger" data-del="${r.id}">✕</button></div>`).join('') : `<p class="muted">${lang === 'ar' ? 'مفيش عمليات الشهر ده لسه' : 'No operations this month yet'}</p>`}</div>`;
+  const kindSel = $('#txKind'), catSel = $('#txCat');
+  const refreshCats = () => { const list = state.categories.filter((c) => c.kind === kindSel.value); catSel.innerHTML = list.map((c) => `<option>${esc(c.name)}</option>`).join(''); };
+  kindSel.onchange = refreshCats;
+  $('#monthPick').onchange = (e) => { viewYM = e.target.value; load(); };
+  main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { await api('/api/transactions/' + b.dataset.del, { method: 'DELETE' }); await load(); });
+  $('#txSave').onclick = async () => {
+    try {
+      const r = await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: kindSel.value, amount: Number($('#txAmount').value) * 100, categoryName: catSel.value, merchant: $('#txMerchant').value, wallet: $('#txWallet').value, date: $('#txDate').value, note: $('#txNote').value }) });
+      viewYM = $('#txDate').value.slice(0, 7); await load(); tab = 'home'; render();
+    } catch (e) { $('#txMsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+}
+function renderAnalysis(main) {
+  const m = monthData;
+  main.innerHTML += `<div class="card"><h2>${t('analysis')} — ${m.year}-${String(m.month).padStart(2, '0')}</h2>
+  <h3>${lang === 'ar' ? 'فلوسك راحت في إيه؟' : 'Where did your money go?'}</h3>
+  ${Object.entries(m.byCategory).map(([k, v]) => `<div class="row"><div>${esc(k)} <span class="muted">(${v.count})</span></div><b>${fmt(Math.abs(v.total))}</b></div>`).join('') || `<p class="muted">—</p>`}
+  <h3>${lang === 'ar' ? 'دفعت لمين؟' : 'Paid to whom?'}</h3>
+  ${Object.entries(m.byMerchant).map(([k, v]) => `<div class="row"><div>${esc(k)} <span class="muted">(${v.count})</span></div><b>${fmt(Math.abs(v.total))}</b></div>`).join('') || `<p class="muted">${lang === 'ar' ? 'لسه مفيش جهات مسجلة' : 'No merchants yet'}</p>`}
+  <div style="height:10px"></div><button class="primary" id="expBtn2">${t('exportXlsx')}</button></div>`;
+  $('#expBtn2').onclick = () => { window.open(`/api/export.xlsx?year=${m.year}&month=${m.month}&token=${token}`, '_blank'); };
+}
+function renderGoals(main) {
+  main.innerHTML += `<div class="card"><h2>${t('goals')}</h2>
+  ${state.goals.map((g) => `<div class="row"><div><b>${esc(g.name)}</b><div class="muted">${fmt(g.saved)} / ${fmt(g.target)} — ${g.deadline || ''}</div><div class="progress" style="width:200px"><i style="width:${Math.min(100, g.saved / g.target * 100)}%"></i></div></div>${g.is_primary ? '' : `<button class="danger" data-delgoal="${g.id}">✕</button>`}</div>`).join('')}
+  <h3>${lang === 'ar' ? 'أضف هدف جديد' : 'Add a new goal'}</h3>
+  <label>${lang === 'ar' ? 'الاسم' : 'Name'}</label><input id="gName"><label>${lang === 'ar' ? 'المبلغ المستهدف (ج.م)' : 'Target (EGP)'}</label><input id="gTarget" type="number"><label>${lang === 'ar' ? 'التاريخ' : 'Deadline'}</label><input id="gDate" type="date">
+  <button class="primary" id="gAdd">${t('save')}</button></div>`;
+  main.querySelectorAll('[data-delgoal]').forEach((b) => b.onclick = async () => { await api('/api/goals/' + b.dataset.delgoal, { method: 'DELETE' }); await load(); });
+  $('#gAdd').onclick = async () => { await api('/api/goals', { method: 'POST', body: JSON.stringify({ name: $('#gName').value, target: Number($('#gTarget').value) * 100, deadline: $('#gDate').value }) }); await load(); };
+}
+function renderAssistant(main) {
+  main.innerHTML += `<div class="card"><h2>${t('assistant')}</h2><p class="muted">${lang === 'ar' ? 'اكتب أو سجل صوتك، مثلاً: صرفت 200 أوبر كاش — أو: دخل 5000 فريلانس فيزا' : 'Type or record your voice, e.g. spent 200 Uber cash — or: income 5000 freelance Visa'}</p>
+  <textarea id="chatText" rows="3" placeholder="${lang === 'ar' ? 'اكتب العملية هنا...' : 'Type the transaction here...'}"></textarea>
+  <button class="ghost" id="voiceBtn">🎤 ${lang === 'ar' ? 'تسجيل صوت' : 'Voice'}</button> <button class="primary" id="parseBtn" style="width:auto">${lang === 'ar' ? 'افهم العملية' : 'Parse'}</button>
+  <p class="muted" id="voiceNote"></p><div id="draftBox"></div></div>`;
+  $('#parseBtn').onclick = async () => {
+    const r = await api('/api/parse-message', { method: 'POST', body: JSON.stringify({ text: $('#chatText').value }) });
+    const d = r.draft;
+    $('#draftBox').innerHTML = `<div class="card"><h3>${lang === 'ar' ? 'راجع العملية قبل الحفظ' : 'Review before saving'}</h3>
+    <p>${d.kind === 'income' ? t('income') : t('expense')} — <b>${d.amount ? fmt(d.amount) : '؟'}</b> — ${esc(d.category)} ${d.merchant ? '· ' + esc(d.merchant) : ''} — ${walletLabel(d.wallet)} — ${d.date}</p>
+    <label>${t('amount')}</label><input id="dAmount" type="number" value="${d.amount ? d.amount / 100 : ''}">
+    <label>${t('category')}</label><input id="dCat" value="${esc(d.category)}">
+    <label>${t('merchant')}</label><input id="dMer" value="${esc(d.merchant)}">
+    <button class="primary" id="dSave">${t('save')}</button></div>`;
+    $('#dSave').onclick = async () => {
+      await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: d.kind, amount: Number($('#dAmount').value) * 100, categoryName: $('#dCat').value, merchant: $('#dMer').value, wallet: d.wallet, date: d.date }) });
+      viewYM = d.date.slice(0, 7); await load(); tab = 'home'; render();
+    };
+  };
+  $('#voiceBtn').onclick = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { $('#voiceNote').textContent = lang === 'ar' ? 'المتصفح ده مش بيدعم التسجيل الصوتي، اكتب العملية' : 'This browser does not support voice input, please type instead'; return; }
+    const rec = new SR(); rec.lang = 'ar-EG'; rec.interimResults = false;
+    rec.onresult = (e) => { $('#chatText').value = e.results[0][0].transcript; };
+    rec.onerror = () => { $('#voiceNote').textContent = lang === 'ar' ? 'التسجيل مشتغلش، جرب الكتابة' : 'Voice recording failed, try typing'; };
+    rec.start();
+  };
+}
+async function renderReports(main) {
+  const wr = await api('/api/weekly-report');
+  const mr = await api('/api/monthly-report');
+  main.innerHTML += `<div class="card"><h2>${t('weekly')}</h2><p class="muted">${wr.from} → ${wr.to}</p>
+  <div class="grid3"><div class="stat"><div class="muted">${t('income')}</div><div class="v pos">${fmt(wr.income)}</div></div><div class="stat"><div class="muted">${t('expense')}</div><div class="v neg">${fmt(wr.expense)}</div></div><div class="stat"><div class="muted">${t('remaining')}</div><div class="v">${fmt(wr.net)}</div></div></div>
+  <pre style="white-space:pre-wrap;background:var(--surface2);padding:12px;border-radius:10px">${esc(wr.text)}</pre>
+  <button class="primary" id="expBtn3">${t('exportXlsx')}</button></div>
+  <div class="card"><h2>${t('monthly')}</h2>
+  <p>${lang === 'ar' ? 'الدخل' : 'Income'} ${fmt(mr.income)} — ${lang === 'ar' ? 'المصاريف' : 'Expenses'} ${fmt(mr.expense)} — ${lang === 'ar' ? 'الصافي' : 'Net'} ${fmt(mr.net)}</p>
+  <h3>${lang === 'ar' ? 'اقتراحات' : 'Suggestions'}</h3>
+  ${mr.suggestions.map((s) => `<p>• ${esc(s)}</p>`).join('')}</div>`;
+  $('#expBtn3').onclick = () => { window.open(`/api/export.xlsx?year=${mr.year}&month=${mr.month}&token=${token}`, '_blank'); };
+}
+function renderSettings(main) {
+  const s = state.settings, sp = state.split;
+  main.innerHTML += `<div class="card"><h2>${t('settings')}</h2>
+  <h3>${lang === 'ar' ? 'أرصدة البداية (ج.م)' : 'Starting balances (EGP)'}</h3>
+  <label>${t('cash')}</label><input id="sCash" type="number" value="${s.cash_start / 100}">
+  <label>${t('visa')}</label><input id="sVisa" type="number" value="${s.visa_start / 100}">
+  <label>${t('vodafone')}</label><input id="sVod" type="number" value="${s.vodafone_start / 100}">
+  <h3>${lang === 'ar' ? 'نسب تقسيمة الدخل (المجموع لازم 100%)' : 'Income split % (must total 100%)'}</h3>
+  <label>${lang === 'ar' ? 'أساسيات %' : 'Essentials %'}</label><input id="spE" type="number" value="${sp.essentials}">
+  <label>${lang === 'ar' ? 'تحويش %' : 'Savings %'}</label><input id="spS" type="number" value="${sp.savings}">
+  <label>${lang === 'ar' ? 'شخصي %' : 'Personal %'}</label><input id="spP" type="number" value="${sp.personal}">
+  <label>${lang === 'ar' ? 'تطوير %' : 'Development %'}</label><input id="spD" type="number" value="${sp.development}">
+  <label>${lang === 'ar' ? 'إيميل التقرير الأسبوعي' : 'Weekly report email'}</label><input id="sEmail" value="${esc(s.report_email || '')}">
+  <label>${lang === 'ar' ? 'هدف vndl (ج.م)' : 'vndl goal (EGP)'}</label><input id="sGoal" type="number" value="${s.goal_target / 100}">
+  <label>${lang === 'ar' ? 'تاريخ الهدف' : 'Goal deadline'}</label><input id="sGoalDate" type="date" value="${s.goal_deadline}">
+  <div id="sMsg"></div><button class="primary" id="sSave">${t('save')}</button>
+  <h3>${lang === 'ar' ? 'الصورة الشخصية (حد أقصى 5 ميجا)' : 'Profile picture (max 5 MB)'}</h3>
+  <input id="avFile" type="file" accept="image/*"><div id="avMsg"></div>
+  <button class="ghost" id="avDel">${lang === 'ar' ? 'حذف الصورة' : 'Delete picture'}</button>
+  <h3>${lang === 'ar' ? 'التصنيفات' : 'Categories'}</h3>
+  <div id="catList">${state.categories.map((c) => `<div class="row"><div>${esc(c.name)} <span class="muted">(${c.kind === 'income' ? t('income') : t('expense')} · ${c.bucket})</span></div><button class="danger" data-delcat="${c.id}">✕</button></div>`).join('')}</div>
+  <label>${lang === 'ar' ? 'اسم تصنيف جديد' : 'New category name'}</label><input id="newCatName">
+  <label>${lang === 'ar' ? 'النوع' : 'Type'}</label><select id="newCatKind"><option value="expense">${t('expense')}</option><option value="income">${t('income')}</option></select>
+  <button class="ghost" id="newCatAdd">${lang === 'ar' ? 'إضافة تصنيف' : 'Add category'}</button>
+  </div>`;
+  $('#sSave').onclick = async () => {
+    try {
+      await api('/api/settings', { method: 'PUT', body: JSON.stringify({ cashStart: Number($('#sCash').value) * 100, visaStart: Number($('#sVisa').value) * 100, vodafoneStart: Number($('#sVod').value) * 100, reportEmail: $('#sEmail').value, goalTarget: Number($('#sGoal').value) * 100, goalDeadline: $('#sGoalDate').value, split: { essentials: Number($('#spE').value), savings: Number($('#spS').value), personal: Number($('#spP').value), development: Number($('#spD').value) } }) });
+      await load();
+    } catch (e) { $('#sMsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+  $('#avFile').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { $('#avMsg').innerHTML = `<div class="err">${lang === 'ar' ? 'الحد الأقصى 5 ميجا' : 'Max 5 MB'}</div>`; return; }
+    const rd = new FileReader();
+    rd.onload = async () => { await api('/api/avatar', { method: 'POST', body: JSON.stringify({ dataUrl: rd.result }) }); await load(); };
+    rd.readAsDataURL(f);
+  };
+  $('#avDel').onclick = async () => { await api('/api/avatar', { method: 'DELETE' }); await load(); };
+  main.querySelectorAll('[data-delcat]').forEach((b) => b.onclick = async () => {
+    const r = await api('/api/categories/' + b.dataset.delcat, { method: 'DELETE' }).catch((e) => e);
+    if (r && r.inUseCount) alert((lang === 'ar' ? 'التصنيف ده مستخدم في ' : 'Category used in ') + r.inUseCount + (lang === 'ar' ? ' عملية — لازم تنقلها لتصنيف تاني الأول' : ' transactions — reassign them first'));
+    await load();
+  });
+  $('#newCatAdd').onclick = async () => { await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: $('#newCatName').value, kind: $('#newCatKind').value }) }); await load(); };
+}
+async function renderAdmin(main) {
+  const r = await api('/api/admin/users');
+  main.innerHTML += `<div class="card"><h2>${t('admin')}</h2><p class="muted">${lang === 'ar' ? 'الأدمن بيشوف الأعداد بس، مش مصاريف ولا مبالغ حد.' : 'Admin sees counts only, never anyone else’s transactions or amounts.'}</p>
+  ${r.users.map((u) => `<div class="row"><div><b>${esc(u.name)}</b><div class="muted">${esc(u.email)} · ${u.verified ? '✓' : '✗ verified'} · ${u.txCount} tx</div></div><div><button class="ghost" data-verify="${u.id}">${lang === 'ar' ? 'تفعيل' : 'Verify'}</button> <button class="ghost" data-reset="${u.id}">${lang === 'ar' ? 'ريست باسورد' : 'Reset password'}</button></div></div>`).join('')}</div>`;
+  main.querySelectorAll('[data-verify]').forEach((b) => b.onclick = async () => { await api('/api/admin/set-verified', { method: 'POST', body: JSON.stringify({ userId: Number(b.dataset.verify) }) }); render(); });
+  main.querySelectorAll('[data-reset]').forEach((b) => b.onclick = async () => { const pw = prompt(lang === 'ar' ? 'الباسورد الجديد (6 حروف على الأقل)' : 'New password (min 6 chars)'); if (pw) await api('/api/admin/reset-password', { method: 'POST', body: JSON.stringify({ userId: Number(b.dataset.reset), password: pw }) }); });
+}
+$('#langBtn').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('exp_lang', lang); if (state) render(); else applyChrome(); };
+$('#themeBtn').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('exp_theme', theme); applyChrome(); };
+$('#logoutBtn').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (e) {} token = ''; localStorage.removeItem('exp_token'); state = null; render(); };
+applyChrome();
+(async () => { if (token) { try { await load(); } catch (e) { token = ''; localStorage.removeItem('exp_token'); render(); } } else render(); })();
