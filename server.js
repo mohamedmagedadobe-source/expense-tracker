@@ -262,6 +262,19 @@ app.post('/api/reset-password', async (req, res) => {
   res.json({ ok: true });
 });
 app.get('/api/me', requireUser, async (req, res) => res.json({ ok: true, user: publicUser(req.user) }));
+app.delete('/api/account', requireUser, async (req, res) => {
+    const uid = req.user.id;
+    await dbRun('DELETE FROM goal_entries WHERE user_id=?', uid);
+    await dbRun('DELETE FROM goals WHERE user_id=?', uid);
+    await dbRun('DELETE FROM transactions WHERE user_id=?', uid);
+    await dbRun('DELETE FROM categories WHERE user_id=?', uid);
+    await dbRun('DELETE FROM settings WHERE user_id=?', uid);
+    await dbRun('DELETE FROM auth_codes WHERE user_id=?', uid);
+    await dbRun('DELETE FROM sessions WHERE user_id=?', uid);
+    await dbRun('DELETE FROM avatars WHERE user_id=?', uid);
+    await dbRun('DELETE FROM users WHERE id=?', uid);
+    res.json({ ok: true });
+});
 
 // ---- Admin ----
 app.get('/api/admin/users', requireUser, requireAdmin, async (req, res) => {
