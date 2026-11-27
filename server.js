@@ -60,12 +60,13 @@ function splitOf(amountMinor, split) {
   return { essentials: e, savings: s + rem, personal: p, development: d };
 }
 const DEFAULT_CATEGORIES = [
-  ['income', 'مرتب ماكنتوش', 'essentials'], ['income', 'فريلانس', 'essentials'],
-  ['income', 'Hauberk', 'essentials'], ['income', 'دخل آخر', 'essentials'],
+  ['income', 'مرتب', 'essentials'], ['income', 'فريلانس', 'essentials'],
+  ['income', 'دخل آخر', 'essentials'],
   ['expense', 'أكل', 'essentials'], ['expense', 'مواصلات', 'essentials'],
   ['expense', 'إيجار وفواتير', 'essentials'], ['expense', 'اشتراكات', 'essentials'],
   ['expense', 'جيم', 'personal'], ['expense', 'كورة', 'personal'],
   ['expense', 'لبس', 'personal'], ['expense', 'خروجات', 'personal'],
+  ['expense', 'ترفيه', 'personal'],
   ['expense', 'تطوير وشغل', 'development'], ['expense', 'أخرى', 'personal'],
 ];
 
@@ -464,7 +465,10 @@ app.post('/api/avatar', requireUser, async (req, res) => {
 app.get('/api/avatar/:key', async (req, res) => {
   const a = await dbGet('SELECT * FROM avatars WHERE key=?', req.params.key);
   if (!a) return res.status(404).send('not found');
-  res.set('Content-Type', a.mime); res.send(a.data);
+  // libsql returns BLOB columns as ArrayBuffer/Uint8Array, and Express would
+  // JSON-stringify those to '{}' — convert to a Buffer so the real bytes serve.
+  const data = typeof a.data === 'string' ? Buffer.from(a.data, 'base64') : Buffer.from(a.data);
+  res.set('Content-Type', a.mime); res.send(data);
 });
 app.delete('/api/avatar', requireUser, async (req, res) => {
   await dbRun('DELETE FROM avatars WHERE user_id=?', req.user.id);
@@ -506,7 +510,8 @@ function parseMessage(text, cats) {
     [/أكل|مطعم|اكل|food|اكل|قهوة/, 'أكل'],
     [/لبس|ملابس|هدوم|clothes|zara/, 'لبس'],
     [/جيم|gym/, 'جيم'], [/كورة|football/, 'كورة'],
-    [/مرتب|salary|ماكنتوش|macintosh/, 'مرتب ماكنتوش'],
+    [/ماكنتوش|macintosh/, 'مرتب ماكنتوش'],
+    [/مرتب|salary/, 'مرتب'],
     [/فريلانس|freelance/, 'فريلانس'],
   ];
   for (const [re, name] of guess) if (re.test(low) && catList.some((c) => c.name === name)) { category = name; break; }
@@ -522,19 +527,20 @@ app.post('/api/parse-message', requireUser, async (req, res) => {
 function reportText(lang, data) {
   const ar = lang !== 'en';
   const money = (n) => `${(n / 100).toLocaleString('en-US')} ${ar ? 'ج.م' : 'EGP'}`;
-  const lines = [];
+  const goalLabel = data.goalName || (ar ? 'التحويش' : 'savings');
+const lines = [];
   if (ar) {
     lines.push(`تقريرك الأسبوعي — من ${data.from} إلى ${data.to}`);
     lines.push(`الداخل: ${money(data.income)}  الخارج: ${money(data.expense)}  المتبقي: ${money(data.net)}`);
-    lines.push(`داخل الأسبوع اتقسم أوتوماتيك (${data.split.essentials}% أساسيات / ${data.split.savings}% تحويش ${data.goalName} / ${data.split.personal}% شخصي / ${data.split.development}% تطوير):`);
+    lines.push(`داخل الأسبوع اتقسم أوتوماتيك (${data.split.essentials}% أساسيات / ${data.split.savings}% تحويش ${goalLabel} / ${data.split.personal}% شخصي / ${data.split.development}% تطوير):`);
     for (const [k, v] of Object.entries(data.allocations)) lines.push(`- ${k}: ${money(v)}`);
-    lines.push(`هدف ${data.goalName}: جمعت ${money(data.goalSaved)} من ${money(data.goalTarget)} — فاضل ${money(data.goalTarget - data.goalSaved)}.`);
+    if (data.goalName) lines.push(`هدف ${data.goalName}: جمعت ${money(data.goalSaved)} من ${money(data.goalTarget)} — فاضل ${money(data.goalTarget - data.goalSaved)}.`);
   } else {
     lines.push(`Your weekly report — ${data.from} to ${data.to}`);
     lines.push(`Income: ${money(data.income)}  Expenses: ${money(data.expense)}  Remaining: ${money(data.net)}`);
-    lines.push(`This week's income auto-split (${data.split.essentials}% essentials / ${data.split.savings}% savings ${data.goalName} / ${data.split.personal}% personal / ${data.split.development}% development):`);
+    lines.push(`This week's income auto-split (${data.split.essentials}% essentials / ${data.split.savings}% savings ${goalLabel} / ${data.split.personal}% personal / ${data.split.development}% development):`);
     for (const [k, v] of Object.entries(data.allocations)) lines.push(`- ${k}: ${money(v)}`);
-    lines.push(`Goal ${data.goalName}: saved ${money(data.goalSaved)} of ${money(data.goalTarget)} — ${money(data.goalTarget - data.goalSaved)} left.`);
+    if (data.goalName) lines.push(`Goal ${data.goalName}: saved ${money(data.goalSaved)} of ${money(data.goalTarget)} — ${money(data.goalTarget - data.goalSaved)} left.`);
   }
   return lines.join('\n');
 }
@@ -570,7 +576,7 @@ app.get('/api/monthly-report', requireUser, async (req, res) => {
   if (agg.spent.essentials > agg.allocations.essentials) suggestions.push('الأساسيات عدت ميزانيتها الشهر ده — راجع الأكل والمواصلات.');
   else suggestions.push('الأساسيات ماشية جوه ميزانيتها الشهر ده — كمل كده.');
   if (agg.income === 0) suggestions.push('مفيش دخل متسجل الشهر ده — سجل أي دخل عشان التقسيمة تشتغل.');
-  res.json({ ok: true, ...agg, goalSaved: primary ? primary.saved : 0, goalTarget: primary ? primary.target : 15000000, suggestions });
+  res.json({ ok: true, ...agg, goalSaved: primary ? primary.saved : 0, goalTarget: primary ? primary.target : 0, suggestions });
 });
 // ---- Excel export (7 tabs, live formulas, Mohamed's sheet style) ----
 app.get('/api/export.xlsx', requireUser, async (req, res) => {
@@ -579,7 +585,8 @@ app.get('/api/export.xlsx', requireUser, async (req, res) => {
   const y = Number(req.query.year) || cym.y; const m = Number(req.query.month) || cym.m;
   const st = await userState(req.user.id);
   const agg = await monthAggFor(req.user.id, y, m);
-  const wb = new ExcelJS.Workbook();
+const primary = st.goals.find((g) => g.is_primary);
+const wb = new ExcelJS.Workbook();
   wb.creator = 'Expense Tracker';
   const TITLE = { font: { name: 'Arial', size: 16, bold: true, color: { argb: 'FF000000' } } };
   const HEAD = { font: { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } }, fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF222222' } } };
@@ -617,7 +624,7 @@ app.get('/api/export.xlsx', requireUser, async (req, res) => {
   });
   ws1.getCell(12, 1).value = 'تقسيمة دخل الشهر';
   headerRow(ws1, 13, ['الجزء', 'النسبة', 'المخصص (ج.م)', 'المصروف (ج.م)', 'المتبقي (ج.م)']);
-  [['أساسيات', st.split.essentials, '=B4*' + st.split.essentials + '/100', agg.spent.essentials], ['تحويش vndl', st.split.savings, '=B4*' + st.split.savings + '/100', 0], ['شخصي ومتعة', st.split.personal, '=B4*' + st.split.personal + '/100', agg.spent.personal], ['تطوير وشغل', st.split.development, '=B4*' + st.split.development + '/100', agg.spent.development]].forEach((r, i) => {
+  [['أساسيات', st.split.essentials, '=B4*' + st.split.essentials + '/100', agg.spent.essentials], [(primary ? 'تحويش ' + primary.name : 'تحويش'), st.split.savings, '=B4*' + st.split.savings + '/100', 0], ['شخصي ومتعة', st.split.personal, '=B4*' + st.split.personal + '/100', agg.spent.personal], ['تطوير وشغل', st.split.development, '=B4*' + st.split.development + '/100', agg.spent.development]].forEach((r, i) => {
     const row = 14 + i;
     ws1.getCell(row, 1).value = r[0]; ws1.getCell(row, 2).value = r[1] / 100; ws1.getCell(row, 2).numFmt = '0%';
     const c3 = ws1.getCell(row, 3); c3.value = { formula: r[2] }; c3.numFmt = MONEY;
@@ -693,8 +700,7 @@ app.get('/api/export.xlsx', requireUser, async (req, res) => {
   const ws6 = sheet('التقرير الشهري', rtl);
   ws6.columns = [{ width: 40 }, { width: 22 }];
   title(ws6, `التقرير الشهري — ${y}-${String(m).padStart(2, '0')}`, 2);
-  const primary = st.goals.find((g) => g.is_primary);
-  const mr = [['إجمالي الدخل', `='ملخص الشهر'!B4`], ['إجمالي المصاريف', `='ملخص الشهر'!B5`], ['الصافي', `='ملخص الشهر'!B6`], ['اللي راح لـ vndl الشهر ده', money(agg.allocations.savings)], ['إجمالي صندوق vndl لحد دلوقتي', money(primary ? primary.saved : 0)], ['فاضل على الهدف', money(primary ? primary.target - primary.saved : 0)]];
+  const mr = [['إجمالي الدخل', `='ملخص الشهر'!B4`], ['إجمالي المصاريف', `='ملخص الشهر'!B5`], ['الصافي', `='ملخص الشهر'!B6`], [(primary ? 'اللي راح لـ ' + primary.name + ' الشهر ده' : 'اللي اتحوش الشهر ده'), money(agg.allocations.savings)], [(primary ? 'إجمالي صندوق ' + primary.name + ' لحد دلوقتي' : 'إجمالي التحويش لحد دلوقتي'), money(primary ? primary.saved : 0)], ['فاضل على الهدف', money(primary ? primary.target - primary.saved : 0)]];
   mr.forEach(([l, v], i) => {
     const row = 3 + i; ws6.getCell(row, 1).value = l;
     const c = ws6.getCell(row, 2);
@@ -711,7 +717,7 @@ app.get('/api/export.xlsx', requireUser, async (req, res) => {
   const ws7 = sheet('الإعدادات', rtl);
   ws7.columns = [{ width: 30 }, { width: 30 }];
   title(ws7, 'الإعدادات', 2);
-  [['نسبة الأساسيات', st.split.essentials + '%'], ['نسبة تحويش vndl', st.split.savings + '%'], ['نسبة الشخصي والمتعة', st.split.personal + '%'], ['نسبة التطوير والشغل', st.split.development + '%'], ['هدف vndl (ج.م)', money(primary ? primary.target : 15000000)], ['تاريخ الهدف', primary ? primary.deadline : '2027-03-01'], ['إيميل التقرير الأسبوعي', st.settings.report_email || '']].forEach(([l, v], i) => {
+  [['نسبة الأساسيات', st.split.essentials + '%'], ['نسبة ' + (primary ? 'تحويش ' + primary.name : 'تحويش'), st.split.savings + '%'], ['نسبة الشخصي والمتعة', st.split.personal + '%'], ['نسبة التطوير والشغل', st.split.development + '%'], ['الهدف (ج.م)', money(primary ? primary.target : 0)], ['تاريخ الهدف', primary ? primary.deadline : ''], ['إيميل التقرير الأسبوعي', st.settings.report_email || '']].forEach(([l, v], i) => {
     const row = 3 + i; ws7.getCell(row, 1).value = l; ws7.getCell(row, 2).value = v; zebra(ws7, row);
   });
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
