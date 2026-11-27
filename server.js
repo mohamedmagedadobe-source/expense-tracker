@@ -720,6 +720,33 @@ app.get('/api/export.xlsx', requireUser, async (req, res) => {
   res.end();
 });
 
+// ---- Email the monthly sheet now (one-off send, same Gmail SMTP) ----
+app.post('/api/send-report', requireUser, async (req, res) => {
+  try {
+    const st = await userState(req.user.id);
+    const to = (st.settings.report_email || '').trim() || req.user.email;
+    const cym = cairoYM();
+    const y = Number((req.body || {}).year) || cym.y;
+    const m = Number((req.body || {}).month) || cym.m;
+    const agg = await monthAggFor(req.user.id, y, m);
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) return err(res, 500, 'ERR:NO_SMTP');
+    const host = req.get('host');
+    const proto = (req.get('x-forwarded-proto') || 'https').split(',')[0];
+    const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.query.token || '';
+    const xr = await fetch(`${proto}://${host}/api/export.xlsx?year=${y}&month=${m}&token=${token}`);
+    if (!xr.ok) return err(res, 500, 'ERR:EXPORT_FAILED');
+    const buf = Buffer.from(await xr.arrayBuffer());
+    const nodemailer = require('nodemailer');
+    const transporter = nodemailer.createTransport({ host: process.env.SMTP_HOST || 'smtp.gmail.com', port: Number(process.env.SMTP_PORT || 587), secure: false, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS } });
+    const money = (n) => `${(n / 100).toLocaleString('en-US')} ج.م`;
+    const primary = st.goals.find((g) => g.is_primary);
+    const ym = `${y}-${String(m).padStart(2, '0')}`;
+    const text = `أهلاً يا محمد 👋\nتقرير مصاريفك بتاع شهر ${ym} جاهز، والشيت الكامل مرفق في الإيميل.\nالداخل: ${money(agg.income)}\nالخارج: ${money(agg.expense)}\nالمتبقي: ${money(agg.net)}\n${primary ? `هدف ${primary.name}: جمعت ${money(primary.saved)} من ${money(primary.target)} — فاضل ${money(primary.target - primary.saved)}، وكل جنيه بتحوشه بيقربك من البراند بتاعك 💪\n` : ''}كمل كده، انت قدها.`;
+    await transporter.sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject: `تقرير المصاريف ${ym} — شيت إكسيل`, text, attachments: [{ filename: `expense-${ym}.xlsx`, content: buf }] });
+    res.json({ ok: true, to });
+  } catch (e) { console.error('send-report failed', e.message); return err(res, 500, 'ERR:SEND_FAILED'); }
+});
+
 // SPA fallback
 app.get('*', async (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 if (require.main === module) {
