@@ -238,6 +238,9 @@ function renderSettings(main) {
   <label>${lang === 'ar' ? 'اسم تصنيف جديد' : 'New category name'}</label><input id="newCatName">
   <label>${lang === 'ar' ? 'النوع' : 'Type'}</label><select id="newCatKind"><option value="expense">${t('expense')}</option><option value="income">${t('income')}</option></select>
   <button class="ghost" id="newCatAdd">${lang === 'ar' ? 'إضافة تصنيف' : 'Add category'}</button>
+    <h3>${lang === 'ar' ? 'حذف الأكونت' : 'Delete account'}</h3>
+      <p class="muted">${lang === 'ar' ? 'بيمسح الأكونت وكل بياناته نهائياً، ومش بيرجع.' : 'Permanently deletes the account and all its data. This cannot be undone.'}</p>
+        <button class="danger" id="delAcc">${lang === 'ar' ? 'حذف الأكونت نهائياً' : 'Delete account permanently'}</button>
   </div>`;
   $('#sSave').onclick = async () => {
     try {
@@ -259,6 +262,12 @@ function renderSettings(main) {
     await load();
   });
   $('#newCatAdd').onclick = async () => { await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: $('#newCatName').value, kind: $('#newCatKind').value }) }); await load(); };
+    $('#delAcc').onclick = async () => {
+          const ok = confirm(lang === 'ar' ? 'متأكد إنك عايز تمسح الأكونت وكل بياناته نهائياً؟' : 'Are you sure you want to permanently delete your account and all its data?');
+          if (!ok) return;
+          await api('/api/account', { method: 'DELETE' });
+          token = ''; localStorage.removeItem('exp_token'); state = null; tab = 'home'; render();
+    };
 }
 async function renderAdmin(main) {
   const r = await api('/api/admin/users');
@@ -270,5 +279,12 @@ async function renderAdmin(main) {
 $('#langBtn').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('exp_lang', lang); if (state) render(); else applyChrome(); };
 $('#themeBtn').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('exp_theme', theme); applyChrome(); };
 $('#logoutBtn').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (e) {} token = ''; localStorage.removeItem('exp_token'); state = null; render(); };
+  // Floating assistant button — visible on every screen.
+  if (!document.getElementById('assistantFab')) {
+        const fab = document.createElement('button');
+        fab.id = 'assistantFab'; fab.className = 'fab'; fab.textContent = '💬'; fab.title = 'المساعد';
+        fab.onclick = () => { if (token && state) { tab = 'assistant'; render(); } };
+        document.body.appendChild(fab);
+  }
 applyChrome();
 (async () => { if (token) { try { await load(); } catch (e) { token = ''; localStorage.removeItem('exp_token'); render(); } } else render(); })();
