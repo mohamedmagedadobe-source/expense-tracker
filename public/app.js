@@ -56,48 +56,59 @@ function render() {
   else if (tab === 'reports') renderReports(main);
   else if (tab === 'settings') renderSettings(main);
   else if (tab === 'admin') renderAdmin(main);
-  main.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
+    // Tab clicks are handled by a delegated listener on #main (see bottom of
+  // this file) — NOT wired here, because some view renderers are async and
+  // rebuild #main with innerHTML += after render() returns, which destroys
+  // any per-button handlers attached here. (That is why Settings never opened.)
 }
+let authMode = 'login'; // first page is login (email + password only); signup is a second step
 function renderAuth(main) {
-  main.innerHTML = `<div class="card"><h1>${t('app')}</h1><p class="muted">${lang === 'ar' ? 'سجل دخول أو اعمل أكونت جديد — كل واحد بياناته لوحده.' : 'Login or create an account — everyone sees only their own data.'}</p>
+  const signup = authMode === 'signup';
+  main.innerHTML = `<div class="card"><h1>${t('app')}</h1><p class="muted">${signup ? (lang === 'ar' ? 'اعمل أكونت جديد — كل واحد بياناته لوحده.' : 'Create a new account — everyone sees only their own data.') : (lang === 'ar' ? 'سجل دخول بحسابك.' : 'Login with your account.')}</p>
   <div id="authErr"></div>
-  <label>${t('name')}</label><input id="aName" placeholder="Mohamed Maged">
-  <label>${t('birthdate')}</label><input id="aBirth" type="date">
+  ${signup ? `<label>${t('name')}</label><input id="aName" placeholder="Mohamed Maged">
+  <label>${t('birthdate')}</label><input id="aBirth" type="date">` : ''}
   <label>${t('email')}</label><input id="aEmail" type="email" placeholder="name@gmail.com">
   <label>${t('password')}</label><input id="aPass" type="password" placeholder="••••••">
-  <label>${t('confirmPassword')}</label><input id="aPass2" type="password" placeholder="••••••">
+  ${signup ? `<label>${t('confirmPassword')}</label><input id="aPass2" type="password" placeholder="••••••">
   <p class="muted">${lang === 'ar' ? '6 حروف على الأقل' : 'At least 6 characters'}</p>
-  <button class="primary" id="doLogin">${t('login')}</button>
-  <div style="height:8px"></div><button class="primary" id="doSignup" style="background:#222">${t('signup')}</button>
-  <p><a href="#" id="doForgot">${t('forgot')}</a></p>
+  <button class="primary" id="doSignup">${t('signup')}</button>
+  <p><a href="#" id="toLogin">${lang === 'ar' ? 'عندك أكونت؟ سجل دخول' : 'Already have an account? Login'}</a></p>` : `<button class="primary" id="doLogin">${t('login')}</button>
+  <div style="height:8px"></div><button class="primary" id="toSignup" style="background:#222">${t('signup')}</button>
+  <p><a href="#" id="doForgot">${t('forgot')}</a></p>`}
   <div id="verifyBox" style="display:none"><label>${t('code')}</label><input id="vCode" maxlength="6"><button class="primary" id="doVerify">${t('verify')}</button> <button class="ghost" id="doResend">${lang === 'ar' ? 'إعادة إرسال الكود' : 'Resend code'}</button></div>
   <div id="resetBox" style="display:none"><label>${t('code')}</label><input id="rCode" maxlength="6"><label>${t('password')}</label><input id="rPass" type="password"><button class="primary" id="doReset">${lang === 'ar' ? 'تعيين باسورد جديد' : 'Set new password'}</button></div>
   <p class="muted" id="devCode"></p></div>`;
   const showErr = (e) => { $('#authErr').innerHTML = `<div class="err">${esc(e.message || e)}</div>`; };
-  $('#doLogin').onclick = async () => {
-    try { const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value }) }); token = r.token; localStorage.setItem('exp_token', token); await load(); }
-    catch (e) { showErr(e); }
-  };
-  $('#doSignup').onclick = async () => {
-    if ($('#aPass').value !== $('#aPass2').value) return showErr(lang === 'ar' ? 'الباسورد مش متطابق' : 'Passwords do not match');
-    try {
-      const r = await api('/api/signup', { method: 'POST', body: JSON.stringify({ name: $('#aName').value, birthdate: $('#aBirth').value, email: $('#aEmail').value, password: $('#aPass').value, confirmPassword: $('#aPass2').value }) });
-      $('#verifyBox').style.display = '';
-      $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email';
-    } catch (e) { showErr(e); }
-  };
+  if (!signup) {
+    $('#toSignup').onclick = () => { authMode = 'signup'; renderAuth(main); };
+    $('#doLogin').onclick = async () => {
+      try { const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, password: $('#aPass').value }) }); token = r.token; localStorage.setItem('exp_token', token); await load(); }
+      catch (e) { showErr(e); }
+    };
+    $('#doForgot').onclick = async (e) => {
+      e.preventDefault();
+      try { await api('/api/forgot-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#resetBox').style.display = ''; $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل' : 'The code was sent to your email'; }
+      catch (err) { showErr(err); }
+    };
+  } else {
+    $('#toLogin').onclick = (e) => { e.preventDefault(); authMode = 'login'; renderAuth(main); };
+    $('#doSignup').onclick = async () => {
+      try {
+        if ($('#aPass').value !== $('#aPass2').value) { showErr(new Error(lang === 'ar' ? 'الباسورد مش متطابق' : 'Passwords do not match')); return; }
+        const r = await api('/api/signup', { method: 'POST', body: JSON.stringify({ name: $('#aName').value, birthdate: $('#aBirth').value, email: $('#aEmail').value, password: $('#aPass').value, confirmPassword: $('#aPass2').value }) });
+        $('#verifyBox').style.display = '';
+        $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email';
+      } catch (e) { showErr(e); }
+    };
+  }
   $('#doVerify').onclick = async () => {
-    try { const r = await api('/api/verify-email', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, code: $('#vCode').value }) }); token = r.token; localStorage.setItem('exp_token', token); await load(); }
+    try { const r = await api('/api/verify-email', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, code: $('#vCode').value }) }); token = r.token; localStorage.setItem('exp_token', token); authMode = 'login'; await load(); }
     catch (e) { showErr(e); }
   };
-  $('#doResend').onclick = async () => { const r = await api('/api/resend-verification', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email'; };
-  $('#doForgot').onclick = async (e) => {
-    e.preventDefault();
-    try { const r = await api('/api/forgot-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#resetBox').style.display = ''; $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email'; }
-    catch (err) { showErr(err); }
-  };
+  $('#doResend').onclick = async () => { await api('/api/resend-verification', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value }) }); $('#devCode').textContent = lang === 'ar' ? 'الكود اتبعت على الإيميل اللي سجلت بيه' : 'The code was sent to your email'; };
   $('#doReset').onclick = async () => {
-    try { await api('/api/reset-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, code: $('#rCode').value, password: $('#rPass').value }) }); $('#authErr').innerHTML = `<div class="okmsg">${lang === 'ar' ? 'تم تغيير الباسورد، سجل دخول دلوقتي' : 'Password changed, login now'}</div>`; }
+    try { await api('/api/reset-password', { method: 'POST', body: JSON.stringify({ email: $('#aEmail').value, code: $('#rCode').value, password: $('#rPass').value }) }); $('#authErr').innerHTML = `<div class="okmsg">${lang === 'ar' ? 'تم تغيير الباسورد، سجل دخول دلوقتي' : 'Password changed, login now'}</div>`; authMode = 'login'; }
     catch (e) { showErr(e); }
   };
 }
@@ -298,7 +309,11 @@ $('#logoutBtn').onclick = async () => { try { await api('/api/logout', { method:
         const fab = document.createElement('button');
         fab.id = 'assistantFab'; fab.className = 'fab'; fab.textContent = '💬'; fab.title = 'المساعد';
         fab.onclick = () => { if (token && state) { tab = 'assistant'; render(); } };
-        document.body.appendChild(fab);
-  }
+          document.body.appendChild(fab);
+}
+// One delegated tab-click listener on #main, attached once at startup: it
+// survives every innerHTML rebuild by the view renderers, so nav buttons
+// keep working on all pages (including Settings, which never opened before).
+document.getElementById('main').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
 applyChrome();
 (async () => { if (token) { try { await load(); } catch (e) { token = ''; localStorage.removeItem('exp_token'); render(); } } else render(); })();
