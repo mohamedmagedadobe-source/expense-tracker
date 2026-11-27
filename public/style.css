@@ -28,3 +28,4 @@ button.danger{color:var(--bad);background:transparent;border:1px solid var(--bad
 .okmsg{background:#12351f;color:#a7f3c7;padding:10px;border-radius:10px;margin:8px 0}
 .progress{height:12px;background:var(--surface2);border-radius:8px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--good)}
 @media(max-width:600px){.grid3{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+.fab{position:fixed;bottom:20px;left:20px;z-index:100;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;border:0;font-size:26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
