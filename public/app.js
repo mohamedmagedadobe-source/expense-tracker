@@ -186,15 +186,15 @@ function renderGoals(main) {
   main.querySelectorAll('[data-delgoal]').forEach((b) => b.onclick = async () => { await api('/api/goals/' + b.dataset.delgoal, { method: 'DELETE' }); await load(); });
   $('#gAdd').onclick = async () => { await api('/api/goals', { method: 'POST', body: JSON.stringify({ name: $('#gName').value, target: Number($('#gTarget').value) * 100, deadline: $('#gDate').value }) }); await load(); };
 }
+// Chat history lives outside render() so it survives view re-renders.
+let chatHist = [];
 function renderAssistant(main) {
-  main.innerHTML += `<div class="card"><h2>${t('assistant')}</h2><p class="muted">${lang === 'ar' ? 'اكتب أو سجل صوتك، مثلاً: صرفت 200 أوبر كاش — أو: دخل 5000 فريلانس فيزا' : 'Type or record your voice, e.g. spent 200 Uber cash — or: income 5000 freelance Visa'}</p>
-  <textarea id="chatText" rows="3" placeholder="${lang === 'ar' ? 'اكتب العملية هنا...' : 'Type the transaction here...'}"></textarea>
-  <button class="ghost" id="voiceBtn">🎤 ${lang === 'ar' ? 'تسجيل صوت' : 'Voice'}</button> <button class="primary" id="parseBtn" style="width:auto">${lang === 'ar' ? 'افهم العملية' : 'Parse'}</button>
+  main.innerHTML += `<div class="card"><h2>${t('assistant')}</h2><p class="muted">${lang === 'ar' ? 'اسأل عن مصاريفك أو قول العملية، مثلاً: صرفت كام على أوبر الشهر ده؟ — أو: صرفت 200 أوبر كاش' : 'Ask about your spending or state a transaction, e.g. how much did I spend on Uber this month? — or: spent 200 Uber cash'}</p>
+  <div id="chatLog">${chatHist.map((m) => `<p><b>${m.role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(m.content)}</p>`).join('')}</div>
+  <textarea id="chatText" rows="3" placeholder="${lang === 'ar' ? 'اكتب هنا...' : 'Type here...'}"></textarea>
+  <button class="ghost" id="voiceBtn">🎤 ${lang === 'ar' ? 'تسجيل صوت' : 'Voice'}</button> <button class="primary" id="sendBtn" style="width:auto">${lang === 'ar' ? 'ابعت' : 'Send'}</button>
   <p class="muted" id="voiceNote"></p><div id="draftBox"></div></div>`;
-  $('#parseBtn').onclick = async () => {
-    const r = await api('/api/parse-message', { method: 'POST', body: JSON.stringify({ text: $('#chatText').value }) });
-    const d = r.draft;
-    if (!d.amount) { $('#draftBox').innerHTML = `<div class="card"><p>${lang === 'ar' ? 'مقدرتش أفهم المبلغ من الجملة دي — دي سؤال مش عملية. اكتب العملية بالمبلغ، مثال: صرفت 200 أوبر كاش' : 'I could not find an amount in that sentence — that looks like a question, not a transaction. Type it with an amount, e.g. spent 200 Uber cash'}</p></div>`; return; }
+  const showDraft = (d) => {
     $('#draftBox').innerHTML = `<div class="card"><h3>${lang === 'ar' ? 'راجع العملية قبل الحفظ' : 'Review before saving'}</h3>
     <p>${d.kind === 'income' ? t('income') : t('expense')} — <b>${d.amount ? fmt(d.amount) : '؟'}</b> — ${esc(d.category)} ${d.merchant ? '· ' + esc(d.merchant) : ''} — ${walletLabel(d.wallet)} — ${d.date}</p>
     <label>${t('amount')}</label><input id="dAmount" type="number" value="${d.amount ? d.amount / 100 : ''}">
@@ -203,10 +203,33 @@ function renderAssistant(main) {
     <button class="primary" id="dSave">${t('save')}</button></div>`;
     $('#dSave').onclick = async () => {
       const amt = Number($('#dAmount').value) * 100;
-    if (!amt || amt <= 0) { return; }
-    await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: d.kind, amount: amt, categoryName: $('#dCat').value, merchant: $('#dMer').value, wallet: d.wallet, date: d.date }) });
+      if (!amt || amt <= 0) { return; }
+      await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: d.kind, amount: amt, categoryName: $('#dCat').value, merchant: $('#dMer').value, wallet: d.wallet, date: d.date }) });
       viewYM = d.date.slice(0, 7); await load(); tab = 'home'; render();
     };
+  };
+  const addMsg = (role, content) => {
+    chatHist.push({ role, content });
+    if (chatHist.length > 20) chatHist = chatHist.slice(-20);
+    const log = $('#chatLog');
+    if (log) log.innerHTML += `<p><b>${role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(content)}</p>`;
+  };
+  $('#sendBtn').onclick = async () => {
+    const text = $('#chatText').value.trim();
+    if (!text) return;
+    $('#chatText').value = '';
+    addMsg('user', text);
+    $('#sendBtn').textContent = lang === 'ar' ? 'بيفكر...' : 'Thinking...';
+    try {
+      const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ text, history: chatHist.slice(0, -1) }) });
+      const reply = r.reply || (r.draft && r.draft.amount ? '' : (lang === 'ar' ? 'مقدرتش أفهم المبلغ من الجملة دي — دي سؤال مش عملية. اكتب العملية بالمبلغ، مثال: صرفت 200 أوبر كاش' : 'I could not find an amount in that sentence — that looks like a question, not a transaction. Type it with an amount, e.g. spent 200 Uber cash'));
+      if (reply) addMsg('assistant', reply);
+      if (r.aiError) { const n = $('#voiceNote'); if (n) n.textContent = lang === 'ar' ? 'الذكاء الاصطناعي مش متاح دلوقتي — دي النسخة البسيطة' : 'AI is unavailable right now — showing the simple version'; }
+      if (r.draft && r.draft.amount) showDraft(r.draft);
+    } catch (e) {
+      addMsg('assistant', lang === 'ar' ? 'حصلت مشكلة في الاتصال، جرب تاني' : 'Connection problem, try again');
+    }
+    $('#sendBtn').textContent = lang === 'ar' ? 'ابعت' : 'Send';
   };
   $('#voiceBtn').onclick = () => {
     if (voiceRec) { try { voiceRec.stop(); } catch (e) {} voiceRec = null; return; }
@@ -214,7 +237,7 @@ function renderAssistant(main) {
     if (!SR) { $('#voiceNote').textContent = lang === 'ar' ? 'المتصفح ده مش بيدعم التسجيل الصوتي، اكتب العملية' : 'This browser does not support voice input, please type instead'; return; }
     const rec = new SR(); rec.lang = 'ar-EG'; rec.interimResults = false;
     rec.onstart = () => { $('#voiceNote').textContent = lang === 'ar' ? 'بيسمع... قول العملية دلوقتي' : 'Listening... speak now'; $('#voiceBtn').textContent = lang === 'ar' ? 'ايقاف التسجيل' : 'Stop'; };
-    rec.onresult = (e) => { $('#chatText').value = e.results[0][0].transcript; $('#voiceNote').textContent = lang === 'ar' ? 'تمام، دوس "افهم العملية" للمراجعة قبل الحفظ' : 'Got it, tap Parse to review before saving'; };
+    rec.onresult = (e) => { $('#chatText').value = e.results[0][0].transcript; $('#voiceNote').textContent = lang === 'ar' ? 'تمام، دوس "ابعت" للمراجعة قبل الحفظ' : 'Got it, tap Send to review before saving'; };
     rec.onerror = (e) => { $('#voiceNote').textContent = lang === 'ar' ? 'التسجيل مشتغلش — اسمح للمايك من إعدادات المتصفح أو اكتب العملية' : 'Voice recording failed — allow the mic in browser settings or type instead'; };
     rec.onend = () => { voiceRec = null; $('#voiceBtn').textContent = '🎤 ' + (lang === 'ar' ? 'تسجيل صوت' : 'Voice'); };
     voiceRec = rec;
