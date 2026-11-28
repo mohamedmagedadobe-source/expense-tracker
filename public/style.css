@@ -50,8 +50,8 @@ button.big-red{background:var(--bad);color:#fff;border:0;border-radius:12px;padd
 }
 @media(max-width:600px){
 .tabs{position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--surface);border-top:1px solid var(--border);padding:8px 6px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:0}
-.tabs button{flex:1 0 auto;white-space:nowrap}
-#main{padding-bottom:84px}
+.tabs button{flex:1 1 0;min-width:0;padding:8px 4px;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+#main{padding-bottom:84px}.row{flex-wrap:wrap}
 .fab{bottom:76px}
 .fab-menu{bottom:140px}
 }
