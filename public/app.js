@@ -63,7 +63,7 @@ function esc(s) { return String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp
 
 function render() {
   applyChrome();
-  const main = $('#main');
+  document.body.classList.toggle('has-nav', !!(token && state));  const main = $('#main');
   if (!token || !state) return renderAuth(main);
   const tabs = [['home', t('home')], ['finance', t('finance')], ['tasks', t('tasks')], ['goals', t('goals')], ['assistant', t('assistant')], ['settings', t('settings')]];
   let html = `<div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
