@@ -49,7 +49,11 @@ CREATE TABLE IF NOT EXISTS settings (
   split_personal INTEGER NOT NULL DEFAULT 15,
   split_development INTEGER NOT NULL DEFAULT 10,
   lang TEXT NOT NULL DEFAULT 'ar',
-  theme TEXT NOT NULL DEFAULT 'dark'
+  theme TEXT NOT NULL DEFAULT 'dark',
+  notify_tasks INTEGER NOT NULL DEFAULT 1,
+  notify_prayer INTEGER NOT NULL DEFAULT 1,
+  notify_dhikr INTEGER NOT NULL DEFAULT 1,
+  dhikr_freq TEXT NOT NULL DEFAULT 'hourly'
 );
 CREATE TABLE IF NOT EXISTS categories (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -123,7 +127,7 @@ if (process.env.TURSO_DATABASE_URL) {
   dbRun = async (sql, ...args) => { const res = await client.execute({ sql, args }); return { lastInsertRowid: res.lastInsertRowid == null ? undefined : Number(res.lastInsertRowid), changes: res.rowsAffected }; };
   ready = (async () => {
     for (const stmt of SCHEMA.split(';')) { const s = stmt.trim(); if (s) await client.execute(s); }
-    for (const m of ["ALTER TABLE goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'Financial'", "ALTER TABLE goals ADD COLUMN timeframe TEXT NOT NULL DEFAULT 'Monthly'"]) { try { await client.execute(m); } catch (e) {} }
+    for (const m of ["ALTER TABLE goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'Financial'", "ALTER TABLE goals ADD COLUMN timeframe TEXT NOT NULL DEFAULT 'Monthly'", "ALTER TABLE settings ADD COLUMN notify_tasks INTEGER NOT NULL DEFAULT 1", "ALTER TABLE settings ADD COLUMN notify_prayer INTEGER NOT NULL DEFAULT 1", "ALTER TABLE settings ADD COLUMN notify_dhikr INTEGER NOT NULL DEFAULT 1", "ALTER TABLE settings ADD COLUMN dhikr_freq TEXT NOT NULL DEFAULT 'hourly'"]) { try { await client.execute(m); } catch (e) {} }
   })();
 } else {
   const { DatabaseSync } = require('node:sqlite');
@@ -132,7 +136,7 @@ if (process.env.TURSO_DATABASE_URL) {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
-  for (const m of ["ALTER TABLE goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'Financial'", "ALTER TABLE goals ADD COLUMN timeframe TEXT NOT NULL DEFAULT 'Monthly'"]) { try { db.exec(m); } catch (e) {} }
+  for (const m of ["ALTER TABLE goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'Financial'", "ALTER TABLE goals ADD COLUMN timeframe TEXT NOT NULL DEFAULT 'Monthly'", "ALTER TABLE settings ADD COLUMN notify_tasks INTEGER NOT NULL DEFAULT 1", "ALTER TABLE settings ADD COLUMN notify_prayer INTEGER NOT NULL DEFAULT 1", "ALTER TABLE settings ADD COLUMN notify_dhikr INTEGER NOT NULL DEFAULT 1", "ALTER TABLE settings ADD COLUMN dhikr_freq TEXT NOT NULL DEFAULT 'hourly'"]) { try { db.exec(m); } catch (e) {} }
   dbGet = async (sql, ...args) => db.prepare(sql).get(...args);
   dbAll = async (sql, ...args) => db.prepare(sql).all(...args);
   dbRun = async (sql, ...args) => db.prepare(sql).run(...args);
