@@ -29,3 +29,29 @@ button.danger{color:var(--bad);background:transparent;border:1px solid var(--bad
 .progress{height:12px;background:var(--surface2);border-radius:8px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--good)}
 @media(max-width:600px){.grid3{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
 .fab{position:fixed;bottom:20px;left:20px;z-index:100;width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;border:0;font-size:26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+/* Phase 1 — big add buttons, dashboard, sidebar / bottom nav, FAB menu, spinner */
+button.big-green{background:var(--good);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;width:100%;font-size:16px}
+button.big-red{background:var(--bad);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;width:100%;font-size:16px}
+.greet-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.greet{font-size:20px;font-weight:800;margin:0}
+.privacy-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;cursor:pointer;width:auto;font-size:15px}
+.quick-actions{display:grid;gap:8px}
+.quick-row{display:flex;gap:8px;flex-wrap:wrap}
+.quick-row button{flex:1 1 120px}
+.fab-menu{position:fixed;bottom:86px;left:20px;z-index:101;display:none;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.fab-menu.open{display:flex}
+.fab-menu button{width:190px;text-align:start}
+.spinner{width:20px;height:20px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;display:inline-block;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(min-width:601px){
+.tabs{position:fixed;top:0;bottom:0;left:0;width:200px;flex-direction:column;align-items:stretch;gap:6px;padding:76px 12px 12px;background:var(--surface);border-right:1px solid var(--border);margin-bottom:0;z-index:5;flex-wrap:nowrap}
+.tabs button{text-align:start;border-radius:10px}
+#main{margin-left:200px;max-width:760px}
+}
+@media(max-width:600px){
+.tabs{position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--surface);border-top:1px solid var(--border);padding:8px 6px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:0}
+.tabs button{flex:1 0 auto;white-space:nowrap}
+#main{padding-bottom:84px}
+.fab{bottom:76px}
+.fab-menu{bottom:140px}
+}
