@@ -78,6 +78,8 @@ CREATE TABLE IF NOT EXISTS goals (
   name TEXT NOT NULL,
   target INTEGER NOT NULL,
   deadline TEXT NOT NULL DEFAULT '',
+  goal_type TEXT NOT NULL DEFAULT 'Financial',
+  timeframe TEXT NOT NULL DEFAULT 'Monthly',
   is_primary INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -99,6 +101,15 @@ CREATE TABLE IF NOT EXISTS avatars (
 CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_cat_user ON categories(user_id, kind);
 CREATE INDEX IF NOT EXISTS idx_goals_user ON goals(user_id);
+CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', priority TEXT NOT NULL DEFAULT 'medium' CHECK (priority IN ('high','medium','low')), due_date TEXT NOT NULL DEFAULT '', remind_time TEXT NOT NULL DEFAULT '', completed INTEGER NOT NULL DEFAULT 0, completed_at TEXT, recurring TEXT NOT NULL DEFAULT 'none' CHECK (recurring IN ('none','daily','weekly')), goal_id INTEGER REFERENCES goals(id) ON DELETE SET NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS goal_milestones (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE, title TEXT NOT NULL, completed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS habits (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS habit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE, date TEXT NOT NULL, UNIQUE(user_id, habit_id, date));
+CREATE INDEX IF NOT EXISTS idx_tasks_user ON tasks(user_id, due_date);
+CREATE INDEX IF NOT EXISTS idx_milestones_user ON goal_milestones(user_id, goal_id);
+CREATE INDEX IF NOT EXISTS idx_habits_user ON habits(user_id);
+CREATE INDEX IF NOT EXISTS idx_habit_logs_user ON habit_logs(user_id, habit_id, date);
+
 `;
 
 let dbGet, dbAll, dbRun, ready;
@@ -112,6 +123,7 @@ if (process.env.TURSO_DATABASE_URL) {
   dbRun = async (sql, ...args) => { const res = await client.execute({ sql, args }); return { lastInsertRowid: res.lastInsertRowid == null ? undefined : Number(res.lastInsertRowid), changes: res.rowsAffected }; };
   ready = (async () => {
     for (const stmt of SCHEMA.split(';')) { const s = stmt.trim(); if (s) await client.execute(s); }
+    for (const m of ["ALTER TABLE goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'Financial'", "ALTER TABLE goals ADD COLUMN timeframe TEXT NOT NULL DEFAULT 'Monthly'"]) { try { await client.execute(m); } catch (e) {} }
   })();
 } else {
   const { DatabaseSync } = require('node:sqlite');
@@ -120,6 +132,7 @@ if (process.env.TURSO_DATABASE_URL) {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(SCHEMA);
+  for (const m of ["ALTER TABLE goals ADD COLUMN goal_type TEXT NOT NULL DEFAULT 'Financial'", "ALTER TABLE goals ADD COLUMN timeframe TEXT NOT NULL DEFAULT 'Monthly'"]) { try { db.exec(m); } catch (e) {} }
   dbGet = async (sql, ...args) => db.prepare(sql).get(...args);
   dbAll = async (sql, ...args) => db.prepare(sql).all(...args);
   dbRun = async (sql, ...args) => db.prepare(sql).run(...args);
