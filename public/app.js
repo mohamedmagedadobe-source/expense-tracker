@@ -1,14 +1,33 @@
 // Expense tracker frontend — Arabic-first, EN toggle, dark/light, per-device prefs.
 const $ = (s) => document.querySelector(s);
 const I18N = {
-  ar: { app: '💰 نظام المصاريف', login: 'تسجيل الدخول', signup: 'إنشاء أكونت جديد', name: 'الاسم', email: 'الإيميل', password: 'الباسورد', confirmPassword: 'أكد الباسورد', birthdate: 'تاريخ الميلاد', forgot: 'نسيت الباسورد؟', verify: 'تأكيد الإيميل', code: 'كود التأكيد (6 أرقام)', send: 'إرسال', home: 'الرئيسية', tx: 'العمليات', analysis: 'التحليل', goals: 'الأهداف', assistant: 'المساعد', reports: 'التقارير', settings: 'الإعدادات', admin: 'إدارة الأكونتات', income: 'الداخل', expense: 'الخارج', remaining: 'المتبقي', addTx: 'إضافة عملية', addIncome: 'إضافة دخل', addExpense: 'إضافة مصروف', amount: 'المبلغ (ج.م)', category: 'التصنيف', merchant: 'دفعت لمين؟ / اسم الشركة أو الشخص', wallet: 'المحفظة', date: 'التاريخ', note: 'ملاحظة', cash: 'كاش', visa: 'فيزا', vodafone: 'فودافون كاش', save: 'حفظ', cancel: 'إلغاء', exportXlsx: 'تصدير شيت إكسيل', weekly: 'التقرير الأسبوعي', monthly: 'التقرير الشهري', logout: 'خروج' },
-  en: { app: '💰 Expense Tracker', login: 'Login', signup: 'Create account', name: 'Name', email: 'Email', password: 'Password', confirmPassword: 'Confirm password', birthdate: 'Date of birth', forgot: 'Forgot password?', verify: 'Verify email', code: 'Verification code (6 digits)', send: 'Send', home: 'Home', tx: 'Transactions', analysis: 'Analysis', goals: 'Goals', assistant: 'Assistant', reports: 'Reports', settings: 'Settings', admin: 'Manage accounts', income: 'Income', expense: 'Expenses', remaining: 'Remaining', addTx: 'Add transaction', addIncome: 'Add income', addExpense: 'Add expense', amount: 'Amount (EGP)', category: 'Category', merchant: 'Paid to / company or person', wallet: 'Wallet', date: 'Date', note: 'Note', cash: 'Cash', visa: 'Visa', vodafone: 'Vodafone Cash', save: 'Save', cancel: 'Cancel', exportXlsx: 'Export Excel sheet', weekly: 'Weekly report', monthly: 'Monthly report', logout: 'Logout' },
+  ar: { app: '💰 نظام المصاريف', login: 'تسجيل الدخول', signup: 'إنشاء أكونت جديد', name: 'الاسم', email: 'الإيميل', password: 'الباسورد', confirmPassword: 'أكد الباسورد', birthdate: 'تاريخ الميلاد', forgot: 'نسيت الباسورد؟', verify: 'تأكيد الإيميل', code: 'كود التأكيد (6 أرقام)', send: 'إرسال', home: 'الرئيسية', tx: 'العمليات', analysis: 'التحليل', goals: 'الأهداف', assistant: 'المساعد', reports: 'التقارير', settings: 'الإعدادات', admin: 'إدارة الأكونتات', finance: 'الفلوس', tasks: 'المهام', addTask: 'إضافة مهمة', addGoal: 'إضافة هدف', askAI: 'اسأل المساعد', clearChat: 'مسح المحادثة', totalBalance: 'الرصيد الكلي', todayTasks: 'مهام النهاردة', noTasks: 'مفيش مهام النهاردة — المهام جاية في المرحلة التانية.', insight: 'ملخص اليوم', noDataInsight: 'لسه مفيش عمليات الشهر ده — سجل أول عملية عشان تشوف ملخص ذكي هنا.', quickActions: 'إجراءات سريعة', loadingReports: 'جاري تحميل التقارير…', income: 'الداخل', expense: 'الخارج', remaining: 'المتبقي', addTx: 'إضافة عملية', addIncome: 'إضافة دخل', addExpense: 'إضافة مصروف', amount: 'المبلغ (ج.م)', category: 'التصنيف', merchant: 'دفعت لمين؟ / اسم الشركة أو الشخص', wallet: 'المحفظة', date: 'التاريخ', note: 'ملاحظة', cash: 'كاش', visa: 'فيزا', vodafone: 'فودافون كاش', save: 'حفظ', cancel: 'إلغاء', exportXlsx: 'تصدير شيت إكسيل', weekly: 'التقرير الأسبوعي', monthly: 'التقرير الشهري', logout: 'خروج' },
+  en: { app: '💰 Expense Tracker', login: 'Login', signup: 'Create account', name: 'Name', email: 'Email', password: 'Password', confirmPassword: 'Confirm password', birthdate: 'Date of birth', forgot: 'Forgot password?', verify: 'Verify email', code: 'Verification code (6 digits)', send: 'Send', home: 'Home', tx: 'Transactions', analysis: 'Analysis', goals: 'Goals', assistant: 'Assistant', reports: 'Reports', settings: 'Settings', admin: 'Manage accounts', finance: 'Finance', tasks: 'Tasks', addTask: 'Add task', addGoal: 'Add goal', askAI: 'Ask AI', clearChat: 'Clear chat', totalBalance: 'Total balance', todayTasks: "Today's tasks", noTasks: 'No tasks today — Tasks are coming in Phase 2.', insight: 'Daily insight', noDataInsight: 'No transactions this month yet — add your first one to see a smart summary here.', quickActions: 'Quick actions', loadingReports: 'Loading reports…', income: 'Income', expense: 'Expenses', remaining: 'Remaining', addTx: 'Add transaction', addIncome: 'Add income', addExpense: 'Add expense', amount: 'Amount (EGP)', category: 'Category', merchant: 'Paid to / company or person', wallet: 'Wallet', date: 'Date', note: 'Note', cash: 'Cash', visa: 'Visa', vodafone: 'Vodafone Cash', save: 'Save', cancel: 'Cancel', exportXlsx: 'Export Excel sheet', weekly: 'Weekly report', monthly: 'Monthly report', logout: 'Logout' },
 };
 let lang = localStorage.getItem('exp_lang') || 'ar';
 let theme = localStorage.getItem('exp_theme') || 'dark';
 let token = localStorage.getItem('exp_token') || '';
 let state = null, monthData = null, tab = 'home', voiceRec = null;
 let viewYM = null;
+let privacy = localStorage.getItem('exp_privacy') === '1';
+let chatHist = [];
+const money = (minor) => privacy ? '••••••' : fmt(minor) + (lang === 'ar' ? ' ج.م' : ' EGP');
+const chatKey = () => (state && state.user && state.user.id) ? 'exp_chat_' + state.user.id : null;
+function saveChat() { const k = chatKey(); if (k) { try { localStorage.setItem(k, JSON.stringify(chatHist.slice(-20))); } catch (e) {} } }
+function restoreChat() { const k = chatKey(); if (!k) { chatHist = []; return; } try { const raw = localStorage.getItem(k); chatHist = raw ? JSON.parse(raw).slice(-20) : []; } catch (e) { chatHist = []; } }
+function warnIfNegative(kind, wallet, amountMinor) {
+  if (kind !== 'expense' || !amountMinor || amountMinor <= 0) return true;
+  const after = (state.wallets[wallet] || 0) - amountMinor;
+  if (after >= 0) return true;
+  return confirm((lang === 'ar' ? 'تحذير: العملية دي هتخلي رصيد محفظة ' : 'Warning: this will take your ') + walletLabel(wallet) + (lang === 'ar' ? ' سالب (' : ' balance negative (') + fmt(after) + (lang === 'ar' ? ' ج.م). متأكد إنك عايز تكمل؟' : ' EGP). Continue anyway?'));
+}
+function dailyInsight(m) {
+  if (!m.rows || !m.rows.length) return t('noDataInsight');
+  let topCat = null, topAmt = 0;
+  Object.entries(m.byCategory || {}).forEach(([k, v]) => { if (v.total < 0 && Math.abs(v.total) > topAmt) { topAmt = Math.abs(v.total); topCat = k; } });
+  if (topCat) return (lang === 'ar' ? 'أكتر تصنيف صرفت عليه الشهر ده: ' : 'Your top spending category this month: ') + topCat + ' — ' + fmt(topAmt) + (lang === 'ar' ? ' ج.م' : ' EGP') + (lang === 'ar' ? '، من إجمالي مصاريف ' : ', out of total expenses of ') + fmt(m.expense) + (lang === 'ar' ? ' ج.م.' : ' EGP.');
+  return lang === 'ar' ? 'مفيش مصاريف مسجلة الشهر ده.' : 'No expenses recorded this month.';
+}
 const t = (k) => (I18N[lang] || I18N.ar)[k] || k;
 const fmt = (minor) => (minor / 100).toLocaleString('en-US');
 const fmtDate = (d) => d;
@@ -20,6 +39,8 @@ function applyChrome() {
   $('#langBtn').textContent = lang === 'ar' ? 'EN' : 'عربي';
   $('#themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
   $('#logoutBtn').textContent = t('logout'); $('#logoutBtn').style.display = token ? '' : 'none';
+  const fm = document.getElementById('fabMenu');
+  if (fm) { const labels = { expense: t('addExpense'), income: t('addIncome'), task: t('addTask'), goal: t('addGoal'), assistant: t('assistant') }; fm.querySelectorAll('[data-fab]').forEach((b) => { b.textContent = labels[b.dataset.fab] || b.textContent; }); const fabBtn = document.getElementById('assistantFab'); if (fabBtn) fabBtn.title = lang === 'ar' ? 'إضافة سريعة' : 'Quick add'; }
 }
 async function api(path, opts = {}) {
   const res = await fetch(path, { headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, ...opts });
@@ -28,7 +49,7 @@ async function api(path, opts = {}) {
   return data;
 }
 async function load() {
-  state = await api('/api/state');
+  state = await api('/api/state');  restoreChat();
   const now = new Date();
   const months = state.activityMonths || [];
   if (!viewYM) viewYM = months.length ? months[months.length - 1] : `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -44,18 +65,15 @@ function render() {
   applyChrome();
   const main = $('#main');
   if (!token || !state) return renderAuth(main);
-  const tabs = [['home', t('home')], ['tx', t('tx')], ['analysis', t('analysis')], ['goals', t('goals')], ['assistant', t('assistant')], ['reports', t('reports')], ['settings', t('settings')]];
-  if (state.user.isAdmin) tabs.push(['admin', t('admin')]);
+  const tabs = [['home', t('home')], ['finance', t('finance')], ['tasks', t('tasks')], ['goals', t('goals')], ['assistant', t('assistant')], ['settings', t('settings')]];
   let html = `<div class="tabs">${tabs.map(([k, l]) => `<button class="${tab === k ? 'active' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
   main.innerHTML = html;
   if (tab === 'home') renderHome(main);
-  else if (tab === 'tx') renderTx(main);
-  else if (tab === 'analysis') renderAnalysis(main);
+  else if (tab === 'finance') renderFinance(main);
+  else if (tab === 'tasks') renderTasks(main);
   else if (tab === 'goals') renderGoals(main);
   else if (tab === 'assistant') renderAssistant(main);
-  else if (tab === 'reports') renderReports(main);
-  else if (tab === 'settings') renderSettings(main);
-  else if (tab === 'admin') renderAdmin(main);
+  else if (tab === 'settings') { renderSettings(main); if (state.user.isAdmin) renderAdmin(main); }
     // Tab clicks are handled by a delegated listener on #main (see bottom of
   // this file) — NOT wired here, because some view renderers are async and
   // rebuild #main with innerHTML += after render() returns, which destroys
@@ -115,25 +133,59 @@ function renderAuth(main) {
 function renderHome(main) {
   const m = monthData, s = state;
   const primary = s.goals.find((g) => g.is_primary);
-  main.innerHTML += `<div class="card"><h2>${t('home')} — ${m.year}-${String(m.month).padStart(2, '0')}</h2>
+  const totalBalance = Object.values(s.wallets).reduce((a, b) => a + b, 0);
+  const goal = primary || (s.settings.goal_target ? { name: 'vndl', saved: 0, target: s.settings.goal_target, deadline: s.settings.goal_deadline } : null);
+  const hour = new Date().getHours();
+  const firstName = (s.user.name || '').split(' ')[0] || '';
+  const greet = (lang === 'ar' ? (hour < 12 ? 'صباح الخير' : 'مساء الخير') : (hour < 12 ? 'Good morning' : 'Good evening')) + (firstName ? (lang === 'ar' ? '، ' : ', ') + firstName : '');
+  const dateStr = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' }).format(new Date());
+  main.innerHTML += `<div class="card"><div class="greet-row"><div><h2 class="greet">${esc(greet)}</h2><p class="muted">${esc(dateStr)} — ${m.year}-${String(m.month).padStart(2, '0')}</p></div><button class="privacy-btn" id="privacyBtn" title="${lang === 'ar' ? 'إخفاء / إظهار المبالغ' : 'Hide / show amounts'}">${privacy ? '🙈' : '👁️'}</button></div>
   <div class="grid3">
-    <div class="stat"><div class="muted">${t('income')}</div><div class="v pos">${fmt(m.income)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</div></div>
-    <div class="stat"><div class="muted">${t('expense')}</div><div class="v neg">${fmt(m.expense)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</div></div>
-    <div class="stat"><div class="muted">${t('remaining')}</div><div class="v">${fmt(m.net)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</div></div>
+    <div class="stat"><div class="muted">${t('totalBalance')}</div><div class="v">${money(totalBalance)}</div></div>
+    <div class="stat"><div class="muted">${t('income')}</div><div class="v pos">${money(m.income)}</div></div>
+    <div class="stat"><div class="muted">${t('expense')}</div><div class="v neg">${money(m.expense)}</div></div>
+    <div class="stat"><div class="muted">${t('remaining')}</div><div class="v">${money(m.net)}</div></div>
   </div>
   <h3>${lang === 'ar' ? 'أرصدة المحافظ' : 'Wallet balances'}</h3>
-  <div class="grid3">${Object.entries(s.wallets).map(([w, v]) => `<div class="stat"><div class="muted">${walletLabel(w)}</div><div class="v">${fmt(v)}</div></div>`).join('')}</div>
-  ${primary ? `<h3>${esc(primary.name)} — ${fmt(primary.saved)} / ${fmt(primary.target)} ${lang === 'ar' ? 'ج.م' : 'EGP'}</h3><div class="progress"><i style="width:${Math.min(100, primary.saved / primary.target * 100)}%"></i></div><p class="muted">${lang === 'ar' ? 'فاضل' : 'Remaining'} ${fmt(primary.target - primary.saved)} — ${primary.deadline}</p>` : ''}
+  <div class="grid3">${Object.entries(s.wallets).map(([w, v]) => `<div class="stat"><div class="muted">${walletLabel(w)}</div><div class="v">${money(v)}</div></div>`).join('')}</div>
+  ${goal ? `<h3>${esc(goal.name)} — ${money(goal.saved)} / ${money(goal.target)}</h3><div class="progress"><i style="width:${Math.min(100, goal.saved / goal.target * 100)}%"></i></div><p class="muted">${lang === 'ar' ? 'فاضل' : 'Remaining'} ${money(goal.target - goal.saved)} — ${goal.deadline}</p>` : ''}
   <h3>${lang === 'ar' ? 'تقسيمة دخل الشهر (أوتوماتيك)' : 'This month income split (automatic)'}</h3>
-  ${[['essentials', lang === 'ar' ? 'أساسيات' : 'Essentials', m.allocations.essentials, m.spent.essentials], ['savings', lang === 'ar' ? 'تحويش' : 'Savings', m.allocations.savings, 0], ['personal', lang === 'ar' ? 'شخصي ومتعة' : 'Personal', m.allocations.personal, m.spent.personal], ['development', lang === 'ar' ? 'تطوير وشغل' : 'Development', m.allocations.development, m.spent.development]].map(([k, l, alloc, spent]) => `<div class="row"><div>${l} (${s.split[k]}%)<div class="muted">${lang === 'ar' ? 'صرفت' : 'Spent'} ${fmt(spent)} — ${lang === 'ar' ? 'فاضل' : 'Left'} ${fmt(alloc - spent)}</div></div><b>${fmt(alloc)}</b></div>`).join('')}
+  ${[['essentials', lang === 'ar' ? 'أساسيات' : 'Essentials', m.allocations.essentials, m.spent.essentials], ['savings', lang === 'ar' ? 'تحويش' : 'Savings', m.allocations.savings, 0], ['personal', lang === 'ar' ? 'شخصي ومتعة' : 'Personal', m.allocations.personal, m.spent.personal], ['development', lang === 'ar' ? 'تطوير وشغل' : 'Development', m.allocations.development, m.spent.development]].map(([k, l, alloc, spent]) => `<div class="row"><div>${l} (${s.split[k]}%)<div class="muted">${lang === 'ar' ? 'صرفت' : 'Spent'} ${money(spent)} — ${lang === 'ar' ? 'فاضل' : 'Left'} ${money(alloc - spent)}</div></div><b>${money(alloc)}</b></div>`).join('')}
   <div style="height:10px"></div>
   <button class="primary" id="expBtn">${t('exportXlsx')}</button>
+  <div style="height:10px"></div>
+  <h3>${t('quickActions')}</h3>
+  <div class="quick-actions">
+  <button class="big-red" id="addExp">${t('addExpense')}</button>
+  <button class="big-green" id="addInc">${t('addIncome')}</button>
+  </div>
   <div style="height:8px"></div>
-  <button class="ghost" id="addInc">${t('addIncome')}</button> <button class="ghost" id="addExp">${t('addExpense')}</button>
-  </div>`;
+  <div class="quick-row">
+  <button class="ghost" id="addTask">${t('addTask')}</button>
+  <button class="ghost" id="addGoal">${t('addGoal')}</button>
+  <button class="ghost" id="askAI">${t('askAI')}</button>
+  </div>
+  </div>
+  <div class="card"><h3>${t('todayTasks')}</h3><p class="muted">${t('noTasks')}</p></div>
+  <div class="card"><h3>${t('goals')}</h3>
+  ${s.goals.map((g) => `<div class="row"><div><b>${esc(g.name)}</b><div class="muted">${money(g.saved)} / ${money(g.target)} — ${g.deadline || ''}</div></div><div class="progress" style="width:120px"><i style="width:${Math.min(100, g.saved / g.target * 100)}%"></i></div></div>`).join('') || `<p class="muted">—</p>`}
+  </div>
+  <div class="card"><h3>${t('insight')}</h3><p>${esc(dailyInsight(m))}</p></div>`;
   $('#expBtn').onclick = () => { window.open(`/api/export.xlsx?year=${m.year}&month=${m.month}&token=${token}`, '_blank'); };
-  $('#addInc').onclick = () => { tab = 'tx'; render(); setTimeout(() => { const k = document.querySelector('#txKind'); if (k) k.value = 'income'; }, 0); };
-  $('#addExp').onclick = () => { tab = 'tx'; render(); };
+  $('#privacyBtn').onclick = () => { privacy = !privacy; localStorage.setItem('exp_privacy', privacy ? '1' : '0'); render(); };
+  $('#addInc').onclick = () => { tab = 'finance'; render(); setTimeout(() => { const k = document.querySelector('#txKind'); if (k) k.value = 'income'; }, 0); };
+  $('#addExp').onclick = () => { tab = 'finance'; render(); };
+  $('#addTask').onclick = () => { tab = 'tasks'; render(); };
+  $('#addGoal').onclick = () => { tab = 'goals'; render(); };
+  $('#askAI').onclick = () => { tab = 'assistant'; render(); };
+}
+function renderFinance(main) {
+  renderTx(main);
+  renderAnalysis(main);
+  renderReports(main);
+}
+function renderTasks(main) {
+  main.innerHTML += `<div class="card"><h2>${t('tasks')}</h2><p class="muted">${t('noTasks')}</p></div>`;
 }
 function txFormHTML() {
   const cats = state.categories;
@@ -162,7 +214,9 @@ function renderTx(main) {
   main.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => { await api('/api/transactions/' + b.dataset.del, { method: 'DELETE' }); await load(); });
   $('#txSave').onclick = async () => {
     try {
-      const r = await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: kindSel.value, amount: Number($('#txAmount').value) * 100, categoryName: catSel.value, merchant: $('#txMerchant').value, wallet: $('#txWallet').value, date: $('#txDate').value, note: $('#txNote').value }) });
+      const amountMinor = Number($('#txAmount').value) * 100;
+      if (!warnIfNegative(kindSel.value, $('#txWallet').value, amountMinor)) return;
+      const r = await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: kindSel.value, amount: amountMinor, categoryName: catSel.value, merchant: $('#txMerchant').value, wallet: $('#txWallet').value, date: $('#txDate').value, note: $('#txNote').value }) });
       viewYM = $('#txDate').value.slice(0, 7); await load(); tab = 'home'; render();
     } catch (e) { $('#txMsg').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
   };
@@ -186,8 +240,8 @@ function renderGoals(main) {
   main.querySelectorAll('[data-delgoal]').forEach((b) => b.onclick = async () => { await api('/api/goals/' + b.dataset.delgoal, { method: 'DELETE' }); await load(); });
   $('#gAdd').onclick = async () => { await api('/api/goals', { method: 'POST', body: JSON.stringify({ name: $('#gName').value, target: Number($('#gTarget').value) * 100, deadline: $('#gDate').value }) }); await load(); };
 }
-// Chat history lives outside render() so it survives view re-renders.
-let chatHist = [];
+// Chat history is loaded per user from localStorage (restoreChat) and saved
+// on every message (saveChat), so it survives refresh.
 function renderAssistant(main) {
   main.innerHTML += `<div class="card"><h2>${t('assistant')}</h2><p class="muted">${lang === 'ar' ? 'اسأل عن مصاريفك أو قول العملية، مثلاً: صرفت كام على أوبر الشهر ده؟ — أو: صرفت 200 أوبر كاش' : 'Ask about your spending or state a transaction, e.g. how much did I spend on Uber this month? — or: spent 200 Uber cash'}</p>
   <div id="chatLog">${chatHist.map((m) => `<p><b>${m.role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(m.content)}</p>`).join('')}</div>
@@ -204,6 +258,7 @@ function renderAssistant(main) {
     $('#dSave').onclick = async () => {
       const amt = Number($('#dAmount').value) * 100;
       if (!amt || amt <= 0) { return; }
+      if (!warnIfNegative(d.kind, d.wallet, amt)) return;
       await api('/api/transactions', { method: 'POST', body: JSON.stringify({ kind: d.kind, amount: amt, categoryName: $('#dCat').value, merchant: $('#dMer').value, wallet: d.wallet, date: d.date }) });
       viewYM = d.date.slice(0, 7); await load(); tab = 'home'; render();
     };
@@ -211,6 +266,7 @@ function renderAssistant(main) {
   const addMsg = (role, content) => {
     chatHist.push({ role, content });
     if (chatHist.length > 20) chatHist = chatHist.slice(-20);
+    saveChat();
     const log = $('#chatLog');
     if (log) log.innerHTML += `<p><b>${role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(content)}</p>`;
   };
@@ -245,9 +301,18 @@ function renderAssistant(main) {
   };
 }
 async function renderReports(main) {
-  const wr = await api('/api/weekly-report');
-  const mr = await api('/api/monthly-report');
-  main.innerHTML += `<div class="card"><h2>${t('weekly')}</h2><p class="muted">${wr.from} → ${wr.to}</p>
+  const host = document.createElement('div');
+  host.innerHTML = `<div class="card"><h2>${t('reports')}</h2><p class="muted"><span class="spinner"></span> ${t('loadingReports')}</p></div>`;
+  main.appendChild(host);
+  let wr, mr;
+  try {
+    [wr, mr] = await Promise.all([api('/api/weekly-report'), api('/api/monthly-report')]);
+  } catch (e) {
+    host.innerHTML = `<div class="card"><h2>${t('reports')}</h2><div class="err">${esc(e.message || e)}</div></div>`;
+    return;
+  }
+  // (weekly + monthly reports are fetched in parallel above)
+  host.innerHTML = `<div class="card"><h2>${t('weekly')}</h2><p class="muted">${wr.from} → ${wr.to}</p>
   <div class="grid3"><div class="stat"><div class="muted">${t('income')}</div><div class="v pos">${fmt(wr.income)}</div></div><div class="stat"><div class="muted">${t('expense')}</div><div class="v neg">${fmt(wr.expense)}</div></div><div class="stat"><div class="muted">${t('remaining')}</div><div class="v">${fmt(wr.net)}</div></div></div>
   <pre style="white-space:pre-wrap;background:var(--surface2);padding:12px;border-radius:10px">${esc(wr.text)}</pre>
   <button class="primary" id="expBtn3">${t('exportXlsx')}</button> <button class="ghost" id="sendMailBtn">${lang === 'ar' ? 'ابعت التقرير بالإيميل دلوقتي' : 'Email me this report now'}</button> <span id="sendMailMsg" class="muted"></span></div>
@@ -286,6 +351,9 @@ function renderSettings(main) {
   <label>${lang === 'ar' ? 'اسم تصنيف جديد' : 'New category name'}</label><input id="newCatName">
   <label>${lang === 'ar' ? 'النوع' : 'Type'}</label><select id="newCatKind"><option value="expense">${t('expense')}</option><option value="income">${t('income')}</option></select>
   <button class="ghost" id="newCatAdd">${lang === 'ar' ? 'إضافة تصنيف' : 'Add category'}</button>
+  <h3>${lang === 'ar' ? 'المحادثة' : 'Chat'}</h3>
+  <p class="muted">${lang === 'ar' ? 'المحادثة مع المساعد محفوظة على الجهاز ده بس.' : 'Your assistant chat is saved on this device only.'}</p>
+  <button class="ghost" id="clearChat">${t('clearChat')}</button>
     <h3>${lang === 'ar' ? 'حذف الأكونت' : 'Delete account'}</h3>
       <p class="muted">${lang === 'ar' ? 'بيمسح الأكونت وكل بياناته نهائياً، ومش بيرجع.' : 'Permanently deletes the account and all its data. This cannot be undone.'}</p>
         <button class="danger" id="delAcc">${lang === 'ar' ? 'حذف الأكونت نهائياً' : 'Delete account permanently'}</button>
@@ -310,6 +378,13 @@ function renderSettings(main) {
     await load();
   });
   $('#newCatAdd').onclick = async () => { await api('/api/categories', { method: 'POST', body: JSON.stringify({ name: $('#newCatName').value, kind: $('#newCatKind').value }) }); await load(); };
+  $('#clearChat').onclick = () => {
+    const ok = confirm(lang === 'ar' ? 'متأكد إنك عايز تمسح المحادثة كلها؟' : 'Clear the whole chat history?');
+    if (!ok) return;
+    chatHist = [];
+    const k = chatKey();
+    if (k) localStorage.removeItem(k);
+  };
     $('#delAcc').onclick = async () => {
           const ok = confirm(lang === 'ar' ? 'متأكد إنك عايز تمسح الأكونت وكل بياناته نهائياً؟' : 'Are you sure you want to permanently delete your account and all its data?');
           if (!ok) return;
@@ -326,17 +401,33 @@ async function renderAdmin(main) {
 }
 $('#langBtn').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; localStorage.setItem('exp_lang', lang); if (state) render(); else applyChrome(); };
 $('#themeBtn').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('exp_theme', theme); applyChrome(); };
-$('#logoutBtn').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (e) {} token = ''; localStorage.removeItem('exp_token'); state = null; render(); };
-  // Floating assistant button — visible on every screen.
+$('#logoutBtn').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch (e) {} token = ''; localStorage.removeItem('exp_token'); state = null; chatHist = []; render(); };
+  // Floating (+) quick-action button — visible on every screen.
   if (!document.getElementById('assistantFab')) {
         const fab = document.createElement('button');
-        fab.id = 'assistantFab'; fab.className = 'fab'; fab.textContent = '💬'; fab.title = 'المساعد';
-        fab.onclick = () => { if (token && state) { tab = 'assistant'; render(); } };
+        fab.id = 'assistantFab'; fab.className = 'fab'; fab.textContent = '+'; fab.title = lang === 'ar' ? 'إضافة سريعة' : 'Quick add';
+        fab.onclick = () => { const menu = document.getElementById('fabMenu'); if (menu) menu.classList.toggle('open'); };
           document.body.appendChild(fab);
+        const menu = document.createElement('div');
+        menu.id = 'fabMenu'; menu.className = 'fab-menu';
+        menu.innerHTML = `<button class="ghost" data-fab="expense">${t('addExpense')}</button><button class="ghost" data-fab="income">${t('addIncome')}</button><button class="ghost" data-fab="task">${t('addTask')}</button><button class="ghost" data-fab="goal">${t('addGoal')}</button><button class="ghost" data-fab="assistant">${t('assistant')}</button>`;
+        document.body.appendChild(menu);
+        menu.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-fab]');
+          if (!b) return;
+          menu.classList.remove('open');
+          if (!token || !state) return;
+          const k = b.dataset.fab;
+          if (k === 'expense' || k === 'income') { tab = 'finance'; render(); setTimeout(() => { const ks = document.querySelector('#txKind'); if (ks) ks.value = k; }, 0); }
+          else if (k === 'task') { tab = 'tasks'; render(); }
+          else if (k === 'goal') { tab = 'goals'; render(); }
+          else { tab = 'assistant'; render(); }
+        });
 }
 // One delegated tab-click listener on #main, attached once at startup: it
 // survives every innerHTML rebuild by the view renderers, so nav buttons
 // keep working on all pages (including Settings, which never opened before).
 document.getElementById('main').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; render(); } });
 applyChrome();
+if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => {}); }); }
 (async () => { if (token) { try { await load(); } catch (e) { token = ''; localStorage.removeItem('exp_token'); render(); } } else render(); })();
