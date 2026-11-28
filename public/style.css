@@ -55,3 +55,27 @@ body.has-nav #main{margin-left:200px;max-width:760px}
 .fab{bottom:76px}
 .fab-menu{bottom:140px}
 }
+
+/* Phase 2 — tasks, goals v2, habits, reminders */
+.p2-task{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.p2-task:last-child{border-bottom:0}
+.p2-check{width:28px;height:28px;min-width:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:15px}
+.p2-task-body{flex:1;min-width:0}
+.p2-task-title{font-weight:600;overflow-wrap:anywhere}
+.p2-done .p2-task-title{text-decoration:line-through;color:var(--muted)}
+.p2-done .p2-check{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.p2-prio{font-size:12px;border:1px solid var(--border);border-radius:20px;padding:3px 8px;white-space:nowrap;color:var(--muted)}
+.p2-prio-high{border-color:var(--bad);color:var(--bad)}
+.p2-goal{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+.p2-goal:first-child{border-top:0;margin-top:0;padding-top:0}
+.stat{min-width:0}
+input[type="checkbox"]{width:auto;margin:0 6px 0 0;vertical-align:middle}
+label:has(> input[type="checkbox"]){font-size:15px;color:var(--text)}
+#p2Banner{position:fixed;top:0;left:0;right:0;z-index:200;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);padding:12px 16px}
+#p2Banner button{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 10px;cursor:pointer}
+.card .tabs{position:static;width:auto;flex-direction:row;flex-wrap:wrap;overflow-x:visible;background:transparent;border:0;padding:0;margin-bottom:12px;z-index:auto}
+.card .tabs button{flex:0 0 auto;min-width:0;padding:8px 12px;font-size:14px;overflow:visible;text-overflow:clip}
+@media(max-width:600px){
+.p2-task{flex-wrap:wrap}
+.stat .v{font-size:17px}
+}
