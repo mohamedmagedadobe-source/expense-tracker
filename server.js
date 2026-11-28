@@ -13,6 +13,8 @@ const app = express();
 app.use(express.json({ limit: '6mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use((req, res, next) => { ready.then(() => next()).catch(next); });
+// Part C — per-user daily AI usage (created on startup if missing).
+ready.then(() => dbRun('CREATE TABLE IF NOT EXISTS ai_usage (user_id INTEGER, day TEXT, count INTEGER, PRIMARY KEY(user_id, day))')).catch((e) => console.error('ai_usage table failed', e.message));
 
 const WALLETS = ['cash', 'visa', 'vodafone'];
 const GOAL_NAME = 'vndl';
@@ -539,13 +541,42 @@ app.post('/api/parse-message', requireUser, async (req, res) => {
   res.json({ ok: true, draft: parseMessage((req.body || {}).text, cats) });
 });
 
-// ---- Smart local assistant (/api/chat) — NO external AI, NO key, NO cost ----
+// ---- Smart assistant (/api/chat) — Gemini Flash when GEMINI_API_KEY is set,
+// otherwise the local rule-based assistant (NO external AI, NO key, NO cost).
 // Talks like a friend (Egyptian Arabic) AND executes commands: answers
 // questions from the user's OWN data (this account only) and parses
-// transactions via parseMessage.
+// transactions via parseMessage. A per-user daily limit (15/day, Part C)
+// is enforced before any AI call.
+async function askGemini(prompt) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + process.env.GEMINI_API_KEY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+      signal: ctrl.signal,
+    });
+    if (!r.ok) return null;
+    const data = await r.json();
+    const reply = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+    return reply || null;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+}
 app.post('/api/chat', requireUser, async (req, res) => {
   const text = String((req.body || {}).text || '').trim();
   if (!text) return err(res, 400, 'ERR:BAD_DATA');
+  // Part C — per-user daily AI limit: 15 assistant messages/day (Cairo day).
+  // Owner (is_owner=1) is exempt. Runs before any AI call or local handling.
+  const day = cairoDate();
+  if (!req.user.is_owner) {
+    const used = await dbGet('SELECT count FROM ai_usage WHERE user_id=? AND day=?', req.user.id, day);
+    if (used && used.count >= 15) {
+      return res.json({ ok: true, source: 'limit', reply: 'وصلت للحد الأقصى لرسايل المساعد النهاردة — 15 رسالة في اليوم. جرّب تاني بكرة، ولو محتاج حاجة ضروري بص على صفحة التقارير أو التحليل.', draft: null });
+    }
+    if (used) await dbRun('UPDATE ai_usage SET count=count+1 WHERE user_id=? AND day=?', req.user.id, day);
+    else await dbRun('INSERT INTO ai_usage (user_id, day, count) VALUES (?,?,1)', req.user.id, day);
+  }
   const low = text.toLowerCase();
   const cats = await dbAll('SELECT * FROM categories WHERE user_id=?', req.user.id);
   const draft = parseMessage(text, cats);
@@ -555,6 +586,23 @@ app.post('/api/chat', requireUser, async (req, res) => {
   const has = (...res) => res.some((re) => re.test(low));
   const st = await userState(req.user.id);
   const agg = await monthAggFor(req.user.id, cym.y, cym.m);
+  // Part D — Gemini Flash (if configured). Falls back to the local assistant
+  // below when no key is set or the call fails/times out.
+  if (process.env.GEMINI_API_KEY) {
+    const egpNum = (n) => (n / 100).toLocaleString('en-US');
+    const primary = st.goals.find((g) => g.is_primary);
+    const recent = st.transactions.slice(0, 5).map((t) => `${t.date} ${t.kind === 'income' ? 'دخل' : 'مصروف'} ${egpNum(t.amount)} ج.م ${t.category_name || ''} ${t.merchant || ''}`.trim()).join('\n');
+    const summary = [
+      `الشهر الحالي (${cym.y}-${String(cym.m).padStart(2, '0')}): دخل ${egpNum(agg.income)} ج.م، مصاريف ${egpNum(agg.expense)} ج.م، الصافي ${egpNum(agg.net)} ج.م.`,
+      `المحافظ: كاش ${egpNum(st.wallets.cash)} ج.م، فيزا ${egpNum(st.wallets.visa)} ج.م، فودافون كاش ${egpNum(st.wallets.vodafone)} ج.م.`,
+      primary ? `هدف ${primary.name}: جمعت ${egpNum(primary.saved)} من ${egpNum(primary.target)} ج.م، فاضل ${egpNum(primary.target - primary.saved)} ج.م، المعاد ${primary.deadline}.` : 'مفيش هدف أساسي.',
+      `تقسيمة الدخل: أساسيات ${st.split.essentials}%، تحويش ${st.split.savings}%، شخصي ${st.split.personal}%، تطوير ${st.split.development}%.`,
+      recent ? `آخر عمليات:\n${recent}` : 'مفيش عمليات مسجلة.',
+    ].join('\n');
+    const prompt = `أنت مساعد مصاريف شخصي بتتكلم عربي مصري ودود.\nبيانات المستخدم (استخدم الأرقام دي بس، وماتخترعش أي أرقام):\n${summary}\n\nرسالة المستخدم: ${text}\n\nجاوب بالعربي المصري الودود. استخدم الأرقام اللي في الملخص بس، ولو السؤال مش عن بياناته جاوب بشكل عام من غير أرقام مخترعة.`;
+    const geminiReply = await askGemini(prompt);
+    if (geminiReply) return res.json({ ok: true, source: 'gemini', reply: geminiReply, draft: draft.amount ? draft : null });
+  }
   const topExp = (obj, n) => Object.entries(obj).filter(([, v]) => v.total < 0).sort((a, b) => Math.abs(b[1].total) - Math.abs(a[1].total)).slice(0, n);
   const topInc = (obj, n) => Object.entries(obj).filter(([, v]) => v.total > 0).sort((a, b) => b[1].total - a[1].total).slice(0, n);
   const sumKind = (rows, kind) => rows.reduce((s, t) => s + (t.kind === kind ? t.amount : 0), 0);
