@@ -567,11 +567,146 @@ async function askGemini(prompt) {
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
       signal: ctrl.signal,
     });
-    if (!r.ok) return null;
+    if (!r.ok) { console.error('Gemini HTTP', r.status); return null; }
     const data = await r.json();
     const reply = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
     return reply || null;
-  } catch (e) { return null; } finally { clearTimeout(timer); }
+  } catch (e) { console.error('Gemini error', e.message); return null; } finally { clearTimeout(timer); }
+}
+// Phase 3 — assistant context + approval drafts.
+// The assistant only ever reads the signed-in user's own rows (user_id = req.user.id).
+// Drafts are proposals only: nothing is created, completed or deleted until the
+// user confirms the draft preview in the app. Financial records are never deleted.
+const CHAT_NL = String.fromCharCode(10);
+function chatNorm(s) {
+  let t = String(s || '').toLowerCase();
+  const marks = ['؟', '?', '!', '.', '،', ',', ':'];
+  for (const m of marks) t = t.split(m).join(' ');
+  return t.split(' ').filter(function (x) { return x; }).join(' ');
+}
+function chatMonthsLeft(deadline, today) {
+  if (!deadline) return 0;
+  const days = Math.ceil((new Date(deadline) - new Date(today)) / 86400000);
+  if (days <= 0) return 0;
+  return Math.max(1, Math.ceil(days / 30));
+}
+function chatMonthLabel(today, i) {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7)) + i;
+  const yy = y + Math.floor((m - 1) / 12);
+  const mm = ((m - 1) % 12) + 1;
+  return yy + '-' + String(mm).padStart(2, '0');
+}
+function chatHas(norm, words) {
+  for (const w of words) { if (norm.indexOf(w) !== -1) return true; }
+  return false;
+}
+function chatStripWords(s, words) {
+  let t = ' ' + s + ' ';
+  for (const w of words) t = t.split(w).join(' ');
+  return t.split(' ').filter(function (x) { return x; }).join(' ');
+}
+function chatAmount(text) {
+  const toks = String(text || '').split(' ').filter(function (x) { return x; });
+  for (let i = 0; i < toks.length; i++) {
+    const v = parseMoney(toks[i]);
+    if (v) {
+      if (toks[i + 1] === 'ألف' || toks[i + 1] === 'الف') return v * 1000;
+      return v;
+    }
+  }
+  return null;
+}
+function chatTaskDue(text, today) {
+  const t = chatNorm(text);
+  if (t.indexOf('بعد بكره') !== -1) return addDays(today, 2);
+  if (t.indexOf('بكره') !== -1 || t.indexOf('بكرا') !== -1) return addDays(today, 1);
+  if (t.indexOf('النهارده') !== -1 || t.indexOf('اليوم') !== -1) return today;
+  if (t.indexOf('الاسبوع الجاي') !== -1 || t.indexOf('الأسبوع الجاي') !== -1) return addDays(today, 7);
+  return '';
+}
+async function chatContext(userId, st, today) {
+  const tasks = await dbAll('SELECT id, title, due_date, priority FROM tasks WHERE user_id=? AND completed=0 ORDER BY CASE WHEN due_date IS NULL THEN 1 ELSE 0 END, due_date ASC LIMIT 20', userId);
+  const habits = await dbAll('SELECT id, name FROM habits WHERE user_id=? ORDER BY name ASC', userId);
+  const doneToday = await dbAll('SELECT habit_id FROM habit_logs WHERE user_id=? AND date=?', userId, today);
+  const doneSet = {};
+  for (const r of doneToday) doneSet[r.habit_id] = true;
+  const todayTasks = tasks.filter(function (t) { return t.due_date === today; });
+  const overdue = tasks.filter(function (t) { return t.due_date && t.due_date < today; });
+  const upcoming = tasks.filter(function (t) { return t.due_date && t.due_date > today; }).slice(0, 5);
+  const egpShort = function (n) { return (n / 100).toLocaleString('en-US'); };
+  const goalLines = st.goals.map(function (g) {
+    const pct = g.target ? Math.round((g.saved / g.target) * 100) : 0;
+    return g.name + ': ' + egpShort(g.saved) + ' من ' + egpShort(g.target) + ' (' + pct + '%)' + (g.deadline ? '، الهدف ' + g.deadline : '') + (g.is_primary ? ' [أساسي]' : '');
+  });
+  const habitLines = habits.map(function (h) { return h.name + (doneSet[h.id] ? ' (اتعملت النهارده)' : ' (لسه النهارده)'); });
+  const summary = 'مهام اليوم (' + todayTasks.length + '): ' + (todayTasks.map(function (t) { return t.title; }).join('، ') || 'مفيش')
+    + CHAT_NL + 'مهام متأخرة (' + overdue.length + '): ' + (overdue.map(function (t) { return t.title + ' (' + t.due_date + ')'; }).join('، ') || 'مفيش')
+    + CHAT_NL + 'مهام جاية: ' + (upcoming.map(function (t) { return t.title + ' (' + t.due_date + ')'; }).join('، ') || 'مفيش')
+    + CHAT_NL + 'أهداف: ' + (goalLines.join('؛ ') || 'مفيش أهداف')
+    + CHAT_NL + 'عادات: ' + (habitLines.join('، ') || 'مفيش عادات');
+  return { tasks: tasks, todayTasks: todayTasks, overdue: overdue, upcoming: upcoming, habits: habits, doneSet: doneSet, summary: summary };
+}
+function chatDrafts(norm, text, ctx, st, today) {
+  const none = { kind: 'none', reply: '', taskDraft: null, taskDoneDraft: null, goalDraft: null, savingsPlanDraft: null, dayPlanDraft: null };
+  const egp = function (n) { return (n / 100).toLocaleString('en-US') + ' ج.م'; };
+  const ask = function (reply) { return { kind: 'ask', reply: reply, taskDraft: null, taskDoneDraft: null, goalDraft: null, savingsPlanDraft: null, dayPlanDraft: null }; };
+  if (chatHas(norm, ['خلصت', 'عملت', 'أنهيت', 'انهيت', 'خلص', 'أنجزت', 'انجزت'])) {
+    const mention = chatStripWords(norm, ['خلصت', 'عملت', 'أنهيت', 'انهيت', 'خلص', 'أنجزت', 'انجزت', 'مهمة', 'مهمه']);
+    const matches = mention ? ctx.tasks.filter(function (tk) { const tn = chatNorm(tk.title); return tn.indexOf(mention) !== -1 || mention.indexOf(tn) !== -1; }) : [];
+    if (matches.length === 1) return { kind: 'taskDone', reply: 'تمام — أجهزلك مهمة "' + matches[0].title + '" كمنتهية؟ أكد من المعاينة وأنا أخلصها.', taskDraft: null, taskDoneDraft: { taskId: matches[0].id, title: matches[0].title }, goalDraft: null, savingsPlanDraft: null, dayPlanDraft: null };
+    if (matches.length > 1) return ask('أنهي مهمة فيهم؟ ' + matches.map(function (tk) { return tk.title; }).join('، '));
+    return ask('أنهي مهمة بالظبط؟ اكتب اسمها زي ما هي متسجلة، أو شوف مهام اليوم من تبويب المهام.');
+  }
+  if (chatHas(norm, ['ضيف مهمة', 'اضف مهمة', 'أضف مهمة', 'اعمل مهمة', 'مهمة جديدة', 'سجل مهمة', 'ضيفي مهمة', 'انشئ مهمة', 'أنشئ مهمة'])) {
+    let t = chatStripWords(text, ['ضيف مهمة', 'اضف مهمة', 'أضف مهمة', 'اعمل مهمة', 'مهمة جديدة', 'سجل مهمة', 'ضيفي مهمة', 'انشئ مهمة', 'أنشئ مهمة']);
+    const toks = t.split(' ').filter(function (x) { return x; });
+    const verbs = ['ضيف', 'اضف', 'أضف', 'اعمل', 'سجل', 'انشئ', 'أنشئ'];
+    if (toks.length && verbs.indexOf(toks[0]) !== -1) toks.shift();
+    const due = chatTaskDue(text, today);
+    let title = toks.join(' ');
+    const dueWords = ['بعد بكره', 'بكره', 'بكرا', 'النهارده', 'اليوم', 'الاسبوع الجاي', 'الأسبوع الجاي'];
+    for (const dw of dueWords) title = title.split(dw).join(' ');
+    title = title.split(' ').filter(function (x) { return x; }).join(' ');
+    if (!title) return ask('اكتب اسم المهمة اللي عايز تضيفها، مثلا: ضيف مهمة شراء هدية بكره.');
+    return { kind: 'taskCreate', reply: 'أجهزلك المهمة دي للمراجعة: "' + title + '"' + (due ? ' — المعاد ' + due : ' — من غير معاد') + '. أكد من المعاينة عشان تتضاف.', taskDraft: { title: title, due_date: due, priority: 'medium', notes: '' }, taskDoneDraft: null, goalDraft: null, savingsPlanDraft: null, dayPlanDraft: null };
+  }
+  if (chatHas(norm, ['هدف جديد', 'اعمل هدف', 'أنشئ هدف', 'انشئ هدف', 'ضيف هدف', 'أضف هدف', 'اضف هدف'])) {
+    const amount = chatAmount(text);
+    const nameParts = chatStripWords(text, ['هدف جديد', 'اعمل هدف', 'أنشئ هدف', 'انشئ هدف', 'ضيف هدف', 'أضف هدف', 'اضف هدف', 'هدف', 'جديد', 'جديدة', 'جنيه', 'ج.م', 'جنيهات', 'الف', 'ألف']).split(' ').filter(function (x) { return x; });
+    const name = nameParts.filter(function (tk) { return chatAmount(tk) === null && !(tk.length === 10 && tk.charAt(4) === '-' && tk.charAt(7) === '-'); }).join(' ');
+    let deadline = '';
+    for (const tk of nameParts) { if (tk.length === 10 && tk.charAt(4) === '-' && tk.charAt(7) === '-') deadline = normDate(tk) || ''; }
+    if (!amount || !name) return ask('عشان أعمل الهدف محتاج الاسم والمبلغ، مثلا: اعمل هدف جديد لابتوب 20000 جنيه.');
+    return { kind: 'goalCreate', reply: 'أجهزلك الهدف ده للمراجعة: "' + name + '" — ' + egp(amount) + (deadline ? '، الهدف ' + deadline : '، من غير معاد نهائي') + '. أكد من المعاينة عشان يتضاف.', taskDraft: null, taskDoneDraft: null, goalDraft: { name: name, target: amount, deadline: deadline }, savingsPlanDraft: null, dayPlanDraft: null };
+  }
+  if (chatHas(norm, ['خطة توفير', 'خطة ادخار', 'خطة للتوفير', 'خطة التوفير', 'خطة الادخار']) || (norm.indexOf('خطة') !== -1 && (norm.indexOf('vndl') !== -1 || norm.indexOf('هدف') !== -1))) {
+    let goal = st.goals.find(function (g) { return g.is_primary; }) || null;
+    for (const g of st.goals) { if (norm.indexOf(String(g.name).toLowerCase()) !== -1) goal = g; }
+    if (!goal) return ask('مفيش هدف لسه — اعمل هدف الأول (مثلا: اعمل هدف جديد لابتوب 20000 جنيه) وبعدين أعملك خطة التوفير.');
+    const remaining = goal.target - goal.saved;
+    if (remaining <= 0) return ask('هدف "' + goal.name + '" خلصان بالفعل — ' + egp(goal.saved) + ' من ' + egp(goal.target) + '. مبروك!');
+    const monthsLeft = chatMonthsLeft(goal.deadline, today);
+    if (!monthsLeft) return ask('هدف "' + goal.name + '" مالوش معاد نهائي — قولي المعاد (مثلا 2027-03-01) عشان أحسبلك الخطة الشهرية.');
+    const monthly = Math.ceil(remaining / monthsLeft);
+    const n = Math.min(monthsLeft, 12);
+    const milestones = [];
+    for (let i = 0; i < n; i++) {
+      const amt = (i === n - 1 && monthsLeft <= 12) ? remaining - monthly * (n - 1) : monthly;
+      milestones.push({ month: chatMonthLabel(today, i), amount: amt });
+    }
+    return { kind: 'savingsPlan', reply: 'خطة توفير لهدف "' + goal.name + '": فاضل ' + egp(remaining) + ' على ' + monthsLeft + ' شهر — يعني ' + egp(monthly) + ' كل شهر لحد ' + goal.deadline + '. أكد من المعاينة عشان أضيفها كخطوات شهرية للهدف.', taskDraft: null, taskDoneDraft: null, goalDraft: null, savingsPlanDraft: { goalId: goal.id, goalName: goal.name, remaining: remaining, monthsLeft: monthsLeft, monthlyNeeded: monthly, deadline: goal.deadline, milestones: milestones }, dayPlanDraft: null };
+  }
+  if (chatHas(norm, ['خطة اليوم', 'خطط لي اليوم', 'خطط يومي', 'نظم يومي', 'نظم لي اليوم', 'خطة يومي', 'خططلي اليوم', 'خططلى اليوم', 'خطط اليوم'])) {
+    const items = [];
+    for (const t of ctx.overdue) items.push({ title: t.title + ' (متأخرة من ' + t.due_date + ')', kind: 'task', taskId: t.id });
+    for (const t of ctx.todayTasks) items.push({ title: t.title, kind: 'task', taskId: t.id });
+    for (const h of ctx.habits) { if (!ctx.doneSet[h.id]) items.push({ title: h.name, kind: 'habit', taskId: null }); }
+    const primary = st.goals.find(function (g) { return g.is_primary; });
+    const planText = items.length ? items.map(function (it, i) { return (i + 1) + '- ' + it.title; }).join(CHAT_NL) : 'مفيش مهام ولا عادات متسجلة للنهارده.';
+    return { kind: 'dayPlan', reply: 'خطة اليوم (' + today + '):' + CHAT_NL + planText + (primary ? CHAT_NL + 'الهدف الأساسي ' + primary.name + ': فاضل ' + egp(primary.target - primary.saved) + ' لحد ' + primary.deadline : '') + CHAT_NL + 'أكد الخطة من المعاينة.', taskDraft: null, taskDoneDraft: null, goalDraft: null, savingsPlanDraft: null, dayPlanDraft: { date: today, items: items } };
+  }
+  return none;
 }
 app.post('/api/chat', requireUser, async (req, res) => {
   const text = String((req.body || {}).text || '').trim();
@@ -587,6 +722,11 @@ app.post('/api/chat', requireUser, async (req, res) => {
     if (used) await dbRun('UPDATE ai_usage SET count=count+1 WHERE user_id=? AND day=?', req.user.id, day);
     else await dbRun('INSERT INTO ai_usage (user_id, day, count) VALUES (?,?,1)', req.user.id, day);
   }
+  const usedNow = await dbGet('SELECT count FROM ai_usage WHERE user_id=? AND day=?', req.user.id, day);
+  const remaining = req.user.is_owner ? null : Math.max(0, 15 - ((usedNow && usedNow.count) || 0));
+  let geminiFailed = false;
+  const history = Array.isArray((req.body || {}).history) ? (req.body || {}).history.filter(function (m) { return m && typeof m.content === 'string'; }).slice(-8) : [];
+  const historyText = history.map(function (m) { return (m.role === 'assistant' ? 'المساعد: ' : 'المستخدم: ') + String(m.content).slice(0, 500); }).join(CHAT_NL);
   const low = text.toLowerCase();
   const cats = await dbAll('SELECT * FROM categories WHERE user_id=?', req.user.id);
   const draft = parseMessage(text, cats);
@@ -596,6 +736,10 @@ app.post('/api/chat', requireUser, async (req, res) => {
   const has = (...res) => res.some((re) => re.test(low));
   const st = await userState(req.user.id);
   const agg = await monthAggFor(req.user.id, cym.y, cym.m);
+    const ctx = await chatContext(req.user.id, st, today);
+  const norm = chatNorm(text);
+  const chatDraft = chatDrafts(norm, text, ctx, st, today);
+  const draftNote = chatDraft.kind === 'none' || chatDraft.kind === 'ask' ? '' : 'في مسودة جاهزة للمراجعة (لسه متنفذتش): ' + chatDraft.reply;
   // Part D — Gemini Flash (if configured). Falls back to the local assistant
   // below when no key is set or the call fails/times out.
   if (process.env.GEMINI_API_KEY) {
@@ -609,10 +753,17 @@ app.post('/api/chat', requireUser, async (req, res) => {
       `تقسيمة الدخل: أساسيات ${st.split.essentials}%، تحويش ${st.split.savings}%، شخصي ${st.split.personal}%، تطوير ${st.split.development}%.`,
       recent ? `آخر عمليات:\n${recent}` : 'مفيش عمليات مسجلة.',
     ].join('\n');
-    const prompt = `أنت مساعد مصاريف شخصي بتتكلم عربي مصري ودود.\nبيانات المستخدم (استخدم الأرقام دي بس، وماتخترعش أي أرقام):\n${summary}\n\nرسالة المستخدم: ${text}\n\nجاوب بالعربي المصري الودود. استخدم الأرقام اللي في الملخص بس، ولو السؤال مش عن بياناته جاوب بشكل عام من غير أرقام مخترعة.`;
-    const geminiReply = await askGemini(prompt);
-    if (geminiReply) return res.json({ ok: true, source: 'gemini', reply: geminiReply, draft: draft.amount ? draft : null });
+      const fullSummary = summary + CHAT_NL + ctx.summary;
+  const prompt = 'أنت مساعد شخصي عربي مصري ودود، بتساعد محمد في فلوسه ومهامه وأهدافه وعاداته.' + CHAT_NL + 'بيانات المستخدم (استخدم الأرقام دي بس، ومتخترعش أي أرقام، ومتقولش إنك نفذت حاجة — انت بتقترح بس، والتنفيذ بيحصل بعد ما المستخدم يأكد من المعاينة):' + CHAT_NL + fullSummary + CHAT_NL + 'محادثة سابقة (الأحدث آخر حاجة):' + CHAT_NL + (historyText || 'مفيش') + CHAT_NL + draftNote + CHAT_NL + 'رسالة المستخدم: ' + text + CHAT_NL + 'رد بالعربي المصري باختصار. لو الرسالة فيها مبلغ أو عملية اقترحها كمسودة للمراجعة ومتسجلهاش بنفسك. لو المستخدم طلب حذف سجل مالي ارفض بأدب وقوله إن الحذف من التطبيق بس.';
+        const geminiReply = await askGemini(prompt);
+    if (geminiReply) return res.json({ ok: true, source: 'gemini', reply: geminiReply, draft: draft.amount ? draft : null, taskDraft: chatDraft.taskDraft || null, taskDoneDraft: chatDraft.taskDoneDraft || null, goalDraft: chatDraft.goalDraft || null, savingsPlanDraft: chatDraft.savingsPlanDraft || null, dayPlanDraft: chatDraft.dayPlanDraft || null, remaining: remaining, aiError: false });
+    if (process.env.GEMINI_API_KEY) geminiFailed = true;
   }
+    if (chatDraft.kind !== 'none') { return res.json({ ok: true, source: 'local', reply: chatDraft.reply, draft: draft.amount ? draft : null, taskDraft: chatDraft.taskDraft || null, taskDoneDraft: chatDraft.taskDoneDraft || null, goalDraft: chatDraft.goalDraft || null, savingsPlanDraft: chatDraft.savingsPlanDraft || null, dayPlanDraft: chatDraft.dayPlanDraft || null, remaining: remaining, aiError: geminiFailed }); }
+  if (norm.indexOf('مهامي') !== -1 || norm.indexOf('مهام النهارده') !== -1 || norm.indexOf('مهام اليوم') !== -1 || norm.indexOf('ايه المهام') !== -1) { const list = ctx.todayTasks.length ? ctx.todayTasks.map(function (t) { return t.title; }).join('، ') : 'مفيش مهام للنهارده'; const over = ctx.overdue.length ? ' ومتأخرة: ' + ctx.overdue.map(function (t) { return t.title + ' (' + t.due_date + ')'; }).join('، ') : ''; return res.json({ ok: true, source: 'local', reply: 'مهام النهارده: ' + list + over + ' — لو عايز تضيف مهمة قولي: ضيف مهمة ...', draft: null, remaining: remaining, aiError: geminiFailed }); }
+  if (norm.indexOf('اهدافي') !== -1 || norm.indexOf('ايه اهدافي') !== -1 || norm.indexOf('أهدافي') !== -1) { const gl = st.goals.length ? st.goals.map(function (g) { const pc = g.target ? Math.round((g.saved / g.target) * 100) : 0; return g.name + ': ' + egp(g.saved) + ' من ' + egp(g.target) + ' (' + pc + '%)'; }).join('، ') : 'مفيش أهداف لسه'; return res.json({ ok: true, source: 'local', reply: 'أهدافك: ' + gl, draft: null, remaining: remaining, aiError: geminiFailed }); }
+  if (norm.indexOf('عاداتي') !== -1 || norm.indexOf('ايه عاداتي') !== -1) { const hl = ctx.habits.length ? ctx.habits.map(function (h) { return h.name + (ctx.doneSet[h.id] ? ' (اتعملت)' : ' (لسه)'); }).join('، ') : 'مفيش عادات لسه'; return res.json({ ok: true, source: 'local', reply: 'عاداتك النهارده: ' + hl, draft: null, remaining: remaining, aiError: geminiFailed }); }
+  if (norm.indexOf('اخبارك') !== -1 || norm.indexOf('عامل ايه النهارده') !== -1 || norm.indexOf('ازيك النهارده') !== -1) { return res.json({ ok: true, source: 'local', reply: 'أهلاً يا محمد 👋 تمام الحمد لله — أنا مساعدك في المصاريف والمهام والأهداف. اسألني عن أي حاجة في فلوسك أو مهامك.', draft: null, remaining: remaining, aiError: geminiFailed }); }
   const topExp = (obj, n) => Object.entries(obj).filter(([, v]) => v.total < 0).sort((a, b) => Math.abs(b[1].total) - Math.abs(a[1].total)).slice(0, n);
   const topInc = (obj, n) => Object.entries(obj).filter(([, v]) => v.total > 0).sort((a, b) => b[1].total - a[1].total).slice(0, n);
   const sumKind = (rows, kind) => rows.reduce((s, t) => s + (t.kind === kind ? t.amount : 0), 0);
@@ -702,7 +853,7 @@ app.post('/api/chat', requireUser, async (req, res) => {
   if (has(/باقي|الباقي|الصافي|المتبقي|معايا كام|remaining|net|balance/)) {
     return res.json({ ok: true, source: 'local', reply: `الصافي بتاع الشهر ده ${egp(agg.net)} — ومعاك في المحافظ: كاش ${egp(st.wallets.cash)}، فيزا ${egp(st.wallets.visa)}، فودافون كاش ${egp(st.wallets.vodafone)}.`, draft: null });
   }
-  return res.json({ ok: true, source: 'local', reply: 'مش فاهم قصدك بالظبط يا محمد — جرّب تسألني: "صرفت كام الشهر ده؟" أو "باقي كام؟" أو "صرفت كام على أوبر؟" أو "هدف vndl وصل كام؟"، أو قول عملية: "صرفت 200 أوبر كاش".', draft: draft.amount ? draft : null });
+  return res.json({ ok: true, source: 'local', reply: 'مش فاهم قصدك بالظبط يا محمد — بس أقدر أساعدك في فلوسك ومهامك وأهدافك وعاداتك يا محمد — جرّب تسألني: "صرفت كام الشهر ده؟" أو "باقي كام؟" أو "صرفت كام على أوبر؟" أو "هدف vndl وصل كام؟"، أو قول عملية: "صرفت 200 أوبر كاش".', draft: draft.amount ? draft : null });
 });
 // ---- Reports ----
 function reportText(lang, data) {
