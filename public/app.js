@@ -287,8 +287,8 @@ function renderAssistant(main) {
     }
     $('#sendBtn').textContent = lang === 'ar' ? 'ابعت' : 'Send';
   };
-  $('#voiceBtn').onclick = () => {
-    if (voiceRec) { try { voiceRec.stop(); } catch (e) {} voiceRec = null; return; }
+  $('#chatText').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#sendBtn').click(); } };
+$('#voiceBtn').onclick = () => {    if (voiceRec) { try { voiceRec.stop(); } catch (e) {} voiceRec = null; return; }
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { $('#voiceNote').textContent = lang === 'ar' ? 'المتصفح ده مش بيدعم التسجيل الصوتي، اكتب العملية' : 'This browser does not support voice input, please type instead'; return; }
     const rec = new SR(); rec.lang = 'ar-EG'; rec.interimResults = false;
