@@ -46,7 +46,7 @@ button.big-red{background:var(--bad);color:#fff;border:0;border-radius:12px;padd
 @media(min-width:601px){
 .tabs{position:fixed;top:0;bottom:0;left:0;width:200px;flex-direction:column;align-items:stretch;gap:6px;padding:76px 12px 12px;background:var(--surface);border-right:1px solid var(--border);margin-bottom:0;z-index:5;flex-wrap:nowrap}
 .tabs button{text-align:start;border-radius:10px}
-#main{margin-left:200px;max-width:760px}
+body.has-nav #main{margin-left:200px;max-width:760px}
 }
 @media(max-width:600px){
 .tabs{position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--surface);border-top:1px solid var(--border);padding:8px 6px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:0}
