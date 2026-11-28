@@ -18,6 +18,7 @@ ready.then(() => dbRun('CREATE TABLE IF NOT EXISTS ai_usage (user_id INTEGER, da
 
 const WALLETS = ['cash', 'visa', 'vodafone'];
 const GOAL_NAME = 'vndl';
+require('./phase2')(app, { dbGet, dbAll, dbRun, requireUser, normDate, cairoDate, addDays, GOAL_NAME });
 
 function err(res, status, message) { return res.status(status).json({ ok: false, error: message }); }
 function token() { return crypto.randomBytes(32).toString('hex'); }
@@ -95,7 +96,7 @@ function requireAdmin(req, res, next) {
   if (!req.user.is_admin) return err(res, 403, 'ERR:NOT_ADMIN');
   next();
 }
-function publicUser(u) { return u ? { id: u.id, name: u.name, email: u.email, isAdmin: !!u.is_admin, isOwner: !!u.is_owner, verified: !!u.verified, avatarKey: u.avatar_key || null } : null; }
+function publicUser(u) { return u ? { id: u.id, name: u.name, email: u.email, isAdmin: !!u.is_admin, isOwner: !!u.is_owner, verified: !!u.verified, avatarKey: u.avatar_key || null, birthdate: u.birthdate || null } : null; }
 
 // Email delivery: no SMTP provider is configured in this build.
 // Codes are issued and, until an SMTP provider is configured (see README),
@@ -285,6 +286,11 @@ app.delete('/api/account', requireUser, async (req, res) => {
     await dbRun('DELETE FROM auth_codes WHERE user_id=?', uid);
     await dbRun('DELETE FROM sessions WHERE user_id=?', uid);
     await dbRun('DELETE FROM avatars WHERE user_id=?', uid);
+    await dbRun('DELETE FROM tasks WHERE user_id=?', uid);
+    await dbRun('DELETE FROM goal_milestones WHERE user_id=?', uid);
+    await dbRun('DELETE FROM habits WHERE user_id=?', uid);
+    await dbRun('DELETE FROM habit_logs WHERE user_id=?', uid);
+    await dbRun('DELETE FROM ai_usage WHERE user_id=?', uid);
     await dbRun('DELETE FROM users WHERE id=?', uid);
     res.json({ ok: true });
 });
@@ -452,6 +458,10 @@ app.put('/api/settings', requireUser, async (req, res) => {
   }
   if (b.lang === 'ar' || b.lang === 'en') await set('lang', b.lang);
   if (b.theme === 'dark' || b.theme === 'light') await set('theme', b.theme);
+  if (b.notifyTasks !== undefined) await set('notify_tasks', b.notifyTasks ? 1 : 0);
+  if (b.notifyPrayer !== undefined) await set('notify_prayer', b.notifyPrayer ? 1 : 0);
+  if (b.notifyDhikr !== undefined) await set('notify_dhikr', b.notifyDhikr ? 1 : 0);
+  if (['hourly', '3h', '6h', 'daily'].includes(b.dhikrFreq)) await set('dhikr_freq', b.dhikrFreq);
   res.json({ ok: true, settings: await dbGet('SELECT * FROM settings WHERE user_id=?', req.user.id) });
 });
 app.post('/api/avatar', requireUser, async (req, res) => {
