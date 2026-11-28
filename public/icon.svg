@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="96" fill="#0f1115"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#f2f2f2" stroke-width="28"/>
-  <text x="256" y="302" font-size="110" text-anchor="middle" fill="#f2f2f2" font-family="sans-serif" font-weight="bold">ج.م</text>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#f2f2f2" stroke-width="28"/>  <
+    circle cx="362" cy="150" r="22" fill="#f2f2f2"/>
+    <text x="256" y="320" font-size="180" text-anchor="middle" fill="#f2f2f2" font-family="sans-serif" font-weight="bold">M</text>
 </svg>
