@@ -330,7 +330,42 @@ async function renderReports(main) {
 function renderSettings(main) {
   const s = state.settings, sp = state.split;
   main.innerHTML += `<div class="card"><h2>${t('settings')}</h2>
-  <h3>${lang === 'ar' ? 'أرصدة البداية (ج.م)' : 'Starting balances (EGP)'}</h3>
+   <h3>${lang === 'ar' ? 'البيانات الشخصية' : 'Personal data'}</h3>
+  <p><b>${esc(state.user.name || '')}</b> <span class="muted">${esc(state.user.email || '')}</span></p>
+  <p class="muted">${lang === 'ar' ? 'تاريخ الميلاد' : 'Date of birth'}: ${state.user.birthdate || '—'}</p>
+  <h3>${lang === 'ar' ? 'صورة الملف الشخصي (حد أقصى 5 ميجا)' : 'Profile picture (max 5 MB)'}</h3>
+  <input id="avFile" type="file" accept="image/*"><div id="avMsg"></div>
+  <button class="ghost" id="avDel">${lang === 'ar' ? 'حذف الصورة' : 'Delete picture'}</button>
+</div>
+<div class="card">
+  <h3>${lang === 'ar' ? 'الخصوصية' : 'Privacy'}</h3>
+  <p class="muted">${lang === 'ar' ? 'بيانات كل حساب معزولة تمامًا ولا تُشارك مع أي مستخدم آخر.' : 'Each account’s data is fully isolated and never shared with other users.'}</p>
+  <h3>${lang === 'ar' ? 'المحادثة' : 'Chat'}</h3>
+  <p class="muted">${lang === 'ar' ? 'المحادثة مع المساعد محفوظة على الجهاز ده بس.' : 'Your assistant chat is saved on this device only.'}</p>
+  <button class="ghost" id="clearChat">${t('clearChat')}</button>
+  <h3>${lang === 'ar' ? 'حذف الحساب' : 'Delete account'}</h3>
+  <p class="muted">${lang === 'ar' ? 'بيتمسح الحساب وكل بياناته نهائيًا، ومش هترجع.' : 'Permanently deletes the account and all its data. This cannot be undone.'}</p>
+  <button class="danger" id="delAcc">${lang === 'ar' ? 'حذف الحساب نهائيًا' : 'Delete account permanently'}</button>
+</div>
+ <div class="card">
+  <h3>${lang === 'ar' ? 'تفضيلات التطبيق' : 'App preferences'}</h3>
+  <p class="muted">${lang === 'ar' ? 'اللغة' : 'Language'}</p>
+  <div class="row"><button class="ghost" id="prefLangAr">العربية</button><button class="ghost" id="prefLangEn">English</button></div>
+  <p class="muted">${lang === 'ar' ? 'المظهر' : 'Theme'}</p>
+  <div class="row"><button class="ghost" id="prefThemeDark">${lang === 'ar' ? 'داكن' : 'Dark'}</button><button class="ghost" id="prefThemeLight">${lang === 'ar' ? 'فاتح' : 'Light'}</button></div>
+  <p class="muted">${lang === 'ar' ? 'تذكير بالمهام' : 'Task reminders'}</p>
+  <label><input type="checkbox" id="prefNotifyTasks"${s.notify_tasks ? ' checked' : ''}> ${lang === 'ar' ? 'تذكير بالمهام في وقتها' : 'Remind me about tasks at their time'}</label>
+  <p class="muted">${lang === 'ar' ? 'تذكير بمواقيت الصلاة' : 'Prayer-time reminders'}</p>
+  <label><input type="checkbox" id="prefNotifyPrayer"${s.notify_prayer ? ' checked' : ''}> ${lang === 'ar' ? 'تذكير بمواقيت الصلاة' : 'Remind me at prayer times'}</label>
+  <p class="muted">${lang === 'ar' ? 'تذكير «صلي على النبي»' : '“Send blessings” reminder'}</p>
+  <label><input type="checkbox" id="prefNotifyDhikr"${s.notify_dhikr ? ' checked' : ''}> ${lang === 'ar' ? 'تذكير دوري بالصلاة على النبي' : 'Periodic reminder to send blessings'}</label>
+  <p class="muted">${lang === 'ar' ? 'تكرار التذكير' : 'Reminder frequency'}</p>
+  <select id="prefDhikrFreq"><option value="hourly"${s.dhikr_freq === 'hourly' ? ' selected' : ''}>${lang === 'ar' ? 'كل ساعة' : 'Every hour'}</option><option value="3h"${s.dhikr_freq === '3h' ? ' selected' : ''}>${lang === 'ar' ? 'كل 3 ساعات' : 'Every 3 hours'}</option><option value="6h"${s.dhikr_freq === '6h' ? ' selected' : ''}>${lang === 'ar' ? 'كل 6 ساعات' : 'Every 6 hours'}</option><option value="daily"${s.dhikr_freq === 'daily' ? ' selected' : ''}>${lang === 'ar' ? 'يوميًا' : 'Daily'}</option></select>
+  <p class="muted">${lang === 'ar' ? 'تُحفظ هذه التفضيلات في حسابك وتعمل مع محرك الإشعارات في المرحلة الرابعة.' : 'These preferences are saved to your account and will take effect with the Phase 4 notification engine.'}</p>
+</div>
+<div class="card">
+  <h3>${lang === 'ar' ? 'الفلوس' : 'Money'}</h3>
+  <h3>${lang === 'ar' ? 'الأرصدة الافتتاحية (ج.م)' : 'Starting balances (EGP)'}</h3>
   <label>${t('cash')}</label><input id="sCash" type="number" value="${s.cash_start / 100}">
   <label>${t('visa')}</label><input id="sVisa" type="number" value="${s.visa_start / 100}">
   <label>${t('vodafone')}</label><input id="sVod" type="number" value="${s.vodafone_start / 100}">
@@ -343,21 +378,12 @@ function renderSettings(main) {
   <label>${lang === 'ar' ? 'هدف vndl (ج.م)' : 'vndl goal (EGP)'}</label><input id="sGoal" type="number" value="${s.goal_target / 100}">
   <label>${lang === 'ar' ? 'تاريخ الهدف' : 'Goal deadline'}</label><input id="sGoalDate" type="date" value="${s.goal_deadline}">
   <div id="sMsg"></div><button class="primary" id="sSave">${t('save')}</button>
-  <h3>${lang === 'ar' ? 'الصورة الشخصية (حد أقصى 5 ميجا)' : 'Profile picture (max 5 MB)'}</h3>
-  <input id="avFile" type="file" accept="image/*"><div id="avMsg"></div>
-  <button class="ghost" id="avDel">${lang === 'ar' ? 'حذف الصورة' : 'Delete picture'}</button>
-  <h3>${lang === 'ar' ? 'التصنيفات' : 'Categories'}</h3>
+    <h3>${lang === 'ar' ? 'التصنيفات' : 'Categories'}</h3>
   <div id="catList">${state.categories.map((c) => `<div class="row"><div>${esc(c.name)} <span class="muted">(${c.kind === 'income' ? t('income') : t('expense')} · ${c.bucket})</span></div><button class="danger" data-delcat="${c.id}">✕</button></div>`).join('')}</div>
   <label>${lang === 'ar' ? 'اسم تصنيف جديد' : 'New category name'}</label><input id="newCatName">
   <label>${lang === 'ar' ? 'النوع' : 'Type'}</label><select id="newCatKind"><option value="expense">${t('expense')}</option><option value="income">${t('income')}</option></select>
   <button class="ghost" id="newCatAdd">${lang === 'ar' ? 'إضافة تصنيف' : 'Add category'}</button>
-  <h3>${lang === 'ar' ? 'المحادثة' : 'Chat'}</h3>
-  <p class="muted">${lang === 'ar' ? 'المحادثة مع المساعد محفوظة على الجهاز ده بس.' : 'Your assistant chat is saved on this device only.'}</p>
-  <button class="ghost" id="clearChat">${t('clearChat')}</button>
-    <h3>${lang === 'ar' ? 'حذف الأكونت' : 'Delete account'}</h3>
-      <p class="muted">${lang === 'ar' ? 'بيمسح الأكونت وكل بياناته نهائياً، ومش بيرجع.' : 'Permanently deletes the account and all its data. This cannot be undone.'}</p>
-        <button class="danger" id="delAcc">${lang === 'ar' ? 'حذف الأكونت نهائياً' : 'Delete account permanently'}</button>
-  </div>`;
+                  </div>`;
   $('#sSave').onclick = async () => {
     try {
       await api('/api/settings', { method: 'PUT', body: JSON.stringify({ cashStart: Number($('#sCash').value) * 100, visaStart: Number($('#sVisa').value) * 100, vodafoneStart: Number($('#sVod').value) * 100, reportEmail: $('#sEmail').value, goalTarget: Number($('#sGoal').value) * 100, goalDeadline: $('#sGoalDate').value, split: { essentials: Number($('#spE').value), savings: Number($('#spS').value), personal: Number($('#spP').value), development: Number($('#spD').value) } }) });
@@ -372,7 +398,15 @@ function renderSettings(main) {
     rd.readAsDataURL(f);
   };
   $('#avDel').onclick = async () => { await api('/api/avatar', { method: 'DELETE' }); await load(); };
-  main.querySelectorAll('[data-delcat]').forEach((b) => b.onclick = async () => {
+const prefSave = async (patch) => { try { await api('/api/settings', { method: 'PUT', body: JSON.stringify(patch) }); await load(); } catch (e) {} };
+$('#prefLangAr').onclick = async () => { lang = 'ar'; localStorage.setItem('exp_lang', lang); await prefSave({ lang: 'ar' }); };
+$('#prefLangEn').onclick = async () => { lang = 'en'; localStorage.setItem('exp_lang', lang); await prefSave({ lang: 'en' }); };
+$('#prefThemeDark').onclick = async () => { theme = 'dark'; localStorage.setItem('exp_theme', theme); applyChrome(); await prefSave({ theme: 'dark' }); };
+$('#prefThemeLight').onclick = async () => { theme = 'light'; localStorage.setItem('exp_theme', theme); applyChrome(); await prefSave({ theme: 'light' }); };
+$('#prefNotifyTasks').onchange = (e) => prefSave({ notifyTasks: e.target.checked });
+$('#prefNotifyPrayer').onchange = (e) => prefSave({ notifyPrayer: e.target.checked });
+$('#prefNotifyDhikr').onchange = (e) => prefSave({ notifyDhikr: e.target.checked });
+$('#prefDhikrFreq').onchange = (e) => prefSave({ dhikrFreq: e.target.value });  main.querySelectorAll('[data-delcat]').forEach((b) => b.onclick = async () => {
     const r = await api('/api/categories/' + b.dataset.delcat, { method: 'DELETE' }).catch((e) => e);
     if (r && r.inUseCount) alert((lang === 'ar' ? 'التصنيف ده مستخدم في ' : 'Category used in ') + r.inUseCount + (lang === 'ar' ? ' عملية — لازم تنقلها لتصنيف تاني الأول' : ' transactions — reassign them first'));
     await load();
