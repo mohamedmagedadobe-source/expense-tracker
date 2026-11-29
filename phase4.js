@@ -73,7 +73,7 @@ module.exports = function (app, d) {
     merchant = merchant.replace(/(بتاريخ|في تمام|الرصيد|رصيد|رقم|on |available|balance).*$/i, '').replace(/[.,؛;]+$/g, '').trim().slice(0, 40);
     let wallet = 'cash';
     if (/فودافون كاش|vodafone cash/i.test(text)) wallet = 'vodafone';
-    else if (/فيزا|visa|ماستر|mastercard|بطاقة|card|\*{2,}\s?\d{4}|\d{4}\s?\*{4}/i.test(text)) wallet = 'visa';
+    else if (/فيزا|visa|ماستر|mastercard|بطاق|card|\*\s?\d{4}|\d{4}\s?\*{2,}/i.test(text)) wallet = 'visa';
     else if (/كاش|نقدا|نقداً|cash/i.test(text)) wallet = 'cash';
     return { amount: amount || null, amountEgp: amount || null, amountMinor: amount ? Math.round(amount * 100) : null, merchant, date, kind, wallet, text: text.slice(0, 500) };
   }
