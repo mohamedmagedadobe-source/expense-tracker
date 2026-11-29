@@ -19,6 +19,7 @@ ready.then(() => dbRun('CREATE TABLE IF NOT EXISTS ai_usage (user_id INTEGER, da
 const WALLETS = ['cash', 'visa', 'vodafone'];
 const GOAL_NAME = 'vndl';
 require('./phase2')(app, { dbGet, dbAll, dbRun, requireUser, normDate, cairoDate, addDays, GOAL_NAME });
+require('./phase4')(app, { dbGet, dbAll, dbRun, requireUser, normDate, cairoDate, addDays, GOAL_NAME });
 
 function err(res, status, message) { return res.status(status).json({ ok: false, error: message }); }
 function token() { return crypto.randomBytes(32).toString('hex'); }
