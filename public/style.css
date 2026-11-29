@@ -83,3 +83,29 @@ label:has(> input[type="checkbox"]){font-size:15px;color:var(--text)}
 .p2-task{flex-wrap:wrap}
 .stat .v{font-size:17px}
 }
+/* Phase 4 — bank SMS + smart notifications (black & white, same variables) */
+#p4Sms textarea{min-height:110px;resize:vertical}
+.p4-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.p4-grid label{display:block}
+.p4-pending{border-color:var(--accent)}
+.p4-err{background:#3a1414;color:#ffb4b4;padding:10px;border-radius:10px;margin:8px 0}
+.p4-ok{background:#12351f;color:#a7f3c7;padding:10px;border-radius:10px;margin:8px 0}
+.p4-src{white-space:pre-wrap;word-break:break-word}
+.p4-map-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+.p4-map-row:last-child{border-bottom:0}
+.p4-map-row .btn{flex:0 0 auto}
+.p4-tog{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--border);color:var(--text);font-size:14px}
+.p4-tog input{width:auto;margin:2px 0 0}
+.p4-perm{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;margin:8px 0}
+.p4-perm p{margin:0 0 10px}
+#p4Banner{position:fixed;top:0;left:0;right:0;z-index:200;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--accent);color:var(--on-accent);padding:12px 16px;font-size:14px;font-weight:600}
+#p4Banner button{background:transparent;border:0;color:inherit;font-size:20px;cursor:pointer}
+#p4Sms .btn,#p4NotifCard .btn{width:auto}
+@media(max-width:600px){
+.p4-grid{grid-template-columns:1fr}
+#p4Sms textarea{font-size:16px}
+.tabs{overflow-x:auto;flex-wrap:nowrap}
+.tabs button{flex:1 0 auto;min-width:0;padding:9px 6px;font-size:12px;white-space:nowrap}
+#main{padding:12px 12px 90px}
+.p4-map-row{flex-wrap:wrap}
+}
