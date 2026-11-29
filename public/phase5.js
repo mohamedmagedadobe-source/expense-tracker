@@ -129,12 +129,18 @@ function p5EnsureOfflineBanner() {
   return b;
 }
 
+/* Only announce "back online" after the page was actually offline;
+   the first load while online must stay silent. */
+let p5WasOffline = false;
+
 function p5UpdateOffline() {
   const offline = !navigator.onLine;
   document.body.classList.toggle('is-offline', offline);
   const b = p5EnsureOfflineBanner();
   b.style.display = offline ? '' : 'none';
-  if (!offline && typeof p4ShowBanner === 'function') {
+  if (offline) { p5WasOffline = true; return; }
+  if (p5WasOffline && typeof p4ShowBanner === 'function') {
+    p5WasOffline = false;
     try { p4ShowBanner('عاد الاتصال بالإنترنت — حدِّث الصفحة لعرض أحدث الأرقام.'); } catch (e) {}
   }
 }
