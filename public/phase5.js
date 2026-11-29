@@ -12,10 +12,11 @@
    fresh. When the connection returns the user can reload for
    fresh data; nothing reloads automatically while a form is open.
    Notifications: Phase 4 keeps its scheduler and in-app banners.
-   p4ShowNotif (phase4.js) was changed in Phase 5 to prefer
-   ServiceWorkerRegistration.showNotification(), so a reminder
-   also shows when the tab is in the background or the app is
-   installed. This file only reports which path is available. */
+   At load time this file replaces p4ShowNotif (phase4.js) with a
+   version that prefers ServiceWorkerRegistration.showNotification(),
+   so a reminder also shows when the tab is in the background or the
+   app is installed. It falls back to new Notification() while the
+   page is open, and always keeps the in-app banner. */
 
 let p5InstallEvt = null;
 
@@ -148,3 +149,29 @@ function p5UpdateOffline() {
 window.addEventListener('online', p5UpdateOffline);
 window.addEventListener('offline', p5UpdateOffline);
 p5UpdateOffline();
+
+/* ---- Browser notifications via the service worker ---- */
+/* Phase 4's p4ShowNotif used new Notification() only, which needs the
+   page open in the foreground. This replacement prefers the service
+   worker (works in the background / installed app, incl. iOS 16.4+),
+   falls back to new Notification(), and always keeps the in-app
+   banner. Permission is still only requested from the Settings
+   button in Phase 4, never automatically. */
+if (typeof p4ShowNotif === 'function') {
+  p4ShowNotif = function (title, body, tag) {
+    try { p4ShowBanner(title + ': ' + body); } catch (e) {}
+    if (('Notification' in window) && Notification.permission === 'granted') {
+      try {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.ready.then(function (reg) {
+            return reg.showNotification(title, { body: body, tag: tag || 'madarlife', icon: '/icon.svg' });
+          }).catch(function () {
+            try { new Notification(title, { body: body, tag: tag || 'madarlife' }); } catch (e2) {}
+          });
+          return;
+        }
+        new Notification(title, { body: body, tag: tag || 'madarlife' });
+      } catch (e) {}
+    }
+  };
+}
