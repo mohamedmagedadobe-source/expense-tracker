@@ -244,10 +244,10 @@ function renderGoals(main) {
 // on every message (saveChat), so it survives refresh.
 function renderAssistant(main) {
   main.innerHTML += `<div class="card"><h2>${t('assistant')}</h2><p class="muted">${lang === 'ar' ? 'اسأل عن مصاريفك أو قول العملية، مثلاً: صرفت كام على أوبر الشهر ده؟ — أو: صرفت 200 أوبر كاش' : 'Ask about your spending or state a transaction, e.g. how much did I spend on Uber this month? — or: spent 200 Uber cash'}</p>
-  <div id="chatLog">${chatHist.map((m) => `<p><b>${m.role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(m.content)}</p>`).join('')}</div>
+  <div id="chatLog">${chatHist.map((m) => `<p style="white-space:pre-wrap"><b>${m.role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(m.content)}</p>`).join('')}</div>
   <textarea id="chatText" rows="3" placeholder="${lang === 'ar' ? 'اكتب هنا...' : 'Type here...'}"></textarea>
   <button class="ghost" id="voiceBtn">🎤 ${lang === 'ar' ? 'تسجيل صوت' : 'Voice'}</button> <button class="primary" id="sendBtn" style="width:auto">${lang === 'ar' ? 'ابعت' : 'Send'}</button>
-  <p class="muted" id="voiceNote"></p><div id="draftBox"></div></div>`;
+  <p class="muted" id="voiceNote"></p><p class="muted" id="chatLeft"></p><div id="draftBox"></div></div>`;
   const showDraft = (d) => {
     $('#draftBox').innerHTML = `<div class="card"><h3>${lang === 'ar' ? 'راجع العملية قبل الحفظ' : 'Review before saving'}</h3>
     <p>${d.kind === 'income' ? t('income') : t('expense')} — <b>${d.amount ? fmt(d.amount) : '؟'}</b> — ${esc(d.category)} ${d.merchant ? '· ' + esc(d.merchant) : ''} — ${walletLabel(d.wallet)} — ${d.date}</p>
@@ -263,29 +263,65 @@ function renderAssistant(main) {
       viewYM = d.date.slice(0, 7); await load(); tab = 'home'; render();
     };
   };
-  const addMsg = (role, content) => {
+  // Phase 3 — approval drafts: the assistant only proposes; nothing is created or
+// completed until the user confirms here. Same preview pattern as showDraft.
+const showChatDraft = (title, bodyHtml, onConfirm, confirmLabel) => {
+  const box = $('#draftBox');
+  if (!box) return;
+  box.innerHTML = '<div class="card"><h3>' + esc(title) + '</h3>' + bodyHtml + '<div class="row"><button class="primary" id="cdOk" style="width:auto">' + esc(confirmLabel || (lang === 'ar' ? 'تأكيد' : 'Confirm')) + '</button> <button class="ghost" id="cdNo" style="width:auto">' + (lang === 'ar' ? 'إلغاء' : 'Cancel') + '</button></div><div id="cdMsg"></div></div>';
+  $('#cdNo').onclick = () => { box.innerHTML = ''; addMsg('assistant', lang === 'ar' ? 'تمام، لغيت المسودة ومفيش حاجة اتنفذت.' : 'OK, draft cancelled — nothing was done.'); };
+  $('#cdOk').onclick = async () => {
+    const btn = $('#cdOk');
+    btn.disabled = true;
+    btn.textContent = lang === 'ar' ? 'بينفذ...' : 'Working...';
+    try { await onConfirm(); box.innerHTML = ''; } catch (e) { const m = $('#cdMsg'); if (m) m.innerHTML = '<div class="err">' + esc(e.message || e) + '</div>'; btn.disabled = false; btn.textContent = confirmLabel || (lang === 'ar' ? 'تأكيد' : 'Confirm'); }
+  };
+};
+const showChatDrafts = (r) => {
+  if (r.taskDraft) {
+    const d = r.taskDraft;
+    showChatDraft(lang === 'ar' ? 'راجع المهمة قبل إضافتها' : 'Review the task before adding', '<p><b>' + esc(d.title) + '</b>' + (d.due_date ? ' • ' + esc(d.due_date) : '') + ' • ' + (lang === 'ar' ? 'أولوية' : 'Priority') + ': ' + esc(d.priority || 'medium') + '</p>', async () => { await api('/api/tasks', { method: 'POST', body: JSON.stringify({ title: d.title, due_date: d.due_date || '', priority: d.priority || 'medium', notes: d.notes || '' }) }); addMsg('assistant', lang === 'ar' ? 'تمام، المهمة اتضافت.' : 'Done, task added.'); await load(); });
+  } else if (r.taskDoneDraft) {
+    const d = r.taskDoneDraft;
+    showChatDraft(lang === 'ar' ? 'راجع قبل ما تخلص المهمة' : 'Review before completing the task', '<p><b>' + esc(d.title) + '</b></p><p class="muted">' + (lang === 'ar' ? 'هتتعلم كمنتهية.' : 'It will be marked done.') + '</p>', async () => { await api('/api/tasks/' + d.taskId + '/complete', { method: 'POST', body: JSON.stringify({ completed: true }) }); addMsg('assistant', lang === 'ar' ? 'تمام، المهمة خلصت.' : 'Done, task completed.'); await load(); });
+  } else if (r.goalDraft) {
+    const d = r.goalDraft;
+    showChatDraft(lang === 'ar' ? 'راجع الهدف قبل إضافته' : 'Review the goal before adding', '<p><b>' + esc(d.name) + '</b> • ' + fmt(d.target) + (lang === 'ar' ? ' ج.م' : ' EGP') + (d.deadline ? ' • ' + esc(d.deadline) : '') + '</p>', async () => { await api('/api/goals', { method: 'POST', body: JSON.stringify({ name: d.name, target: d.target, deadline: d.deadline || '' }) }); addMsg('assistant', lang === 'ar' ? 'تمام، الهدف اتضاف.' : 'Done, goal added.'); await load(); });
+  } else if (r.savingsPlanDraft) {
+    const d = r.savingsPlanDraft;
+    const rows = d.milestones.map(function (ms) { return '<p>• ' + esc(ms.month) + ': ' + fmt(ms.amount) + (lang === 'ar' ? ' ج.م' : ' EGP') + '</p>'; }).join('');
+    showChatDraft(lang === 'ar' ? 'راجع خطة التوفير قبل إضافتها' : 'Review the savings plan before adding', '<p><b>' + esc(d.goalName) + '</b> • ' + (lang === 'ar' ? 'فاضل' : 'Remaining') + ' ' + fmt(d.remaining) + (lang === 'ar' ? ' ج.م' : ' EGP') + ' • ' + d.monthsLeft + ' ' + (lang === 'ar' ? 'شهر' : 'months') + ' • ' + fmt(d.monthlyNeeded) + (lang === 'ar' ? ' ج.م كل شهر' : ' EGP / month') + '</p>' + rows, async () => { for (const ms of d.milestones) { await api('/api/goals/' + d.goalId + '/milestones', { method: 'POST', body: JSON.stringify({ title: (lang === 'ar' ? 'وفّر ' : 'Save ') + fmt(ms.amount) + (lang === 'ar' ? ' ج.م — ' : ' EGP — ') + ms.month }) }); } addMsg('assistant', lang === 'ar' ? 'تمام، الخطة اتضافت كخطوات شهرية للهدف.' : 'Done, the plan was added as monthly milestones.'); await load(); });
+  } else if (r.dayPlanDraft) {
+    const d = r.dayPlanDraft;
+    const rows = d.items.map(function (it, i) { return '<p>' + (i + 1) + '- ' + esc(it.title) + '</p>'; }).join('');
+    showChatDraft(lang === 'ar' ? 'خطة اليوم — راجع قبل التأكيد' : 'Today plan — review before confirming', rows || ('<p>' + (lang === 'ar' ? 'مفيش حاجة لليوم.' : 'Nothing for today.') + '</p>'), async () => { addMsg('assistant', lang === 'ar' ? 'تمام، الخطة متأكدة لليوم — بالتوفيق!' : 'Done, the plan is confirmed for today — good luck!'); });
+  }
+};
+const addMsg = (role, content) => {
     chatHist.push({ role, content });
     if (chatHist.length > 20) chatHist = chatHist.slice(-20);
     saveChat();
     const log = $('#chatLog');
-    if (log) log.innerHTML += `<p><b>${role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(content)}</p>`;
+    if (log) log.innerHTML += `<p style="white-space:pre-wrap"><b>${role === 'user' ? (lang === 'ar' ? 'أنت' : 'You') : '🤖'}</b> ${esc(content)}</p>`;
   };
   $('#sendBtn').onclick = async () => {
     const text = $('#chatText').value.trim();
     if (!text) return;
     $('#chatText').value = '';
     addMsg('user', text);
-    $('#sendBtn').textContent = lang === 'ar' ? 'بيفكر...' : 'Thinking...';
+    $('#sendBtn').disabled = true; $('#sendBtn').textContent = lang === 'ar' ? 'بيفكر...' : 'Thinking...';
     try {
       const r = await api('/api/chat', { method: 'POST', body: JSON.stringify({ text, history: chatHist.slice(0, -1) }) });
       const reply = r.reply || (r.draft && r.draft.amount ? '' : (lang === 'ar' ? 'مقدرتش أفهم المبلغ من الجملة دي — دي سؤال مش عملية. اكتب العملية بالمبلغ، مثال: صرفت 200 أوبر كاش' : 'I could not find an amount in that sentence — that looks like a question, not a transaction. Type it with an amount, e.g. spent 200 Uber cash'));
       if (reply) addMsg('assistant', reply);
       if (r.aiError) { const n = $('#voiceNote'); if (n) n.textContent = lang === 'ar' ? 'الذكاء الاصطناعي مش متاح دلوقتي — دي النسخة البسيطة' : 'AI is unavailable right now — showing the simple version'; }
-      if (r.draft && r.draft.amount) showDraft(r.draft);
+        else { const n2 = $('#voiceNote'); if (n2) n2.textContent = ''; }
+  const leftEl = $('#chatLeft'); if (leftEl) leftEl.textContent = (typeof r.remaining === 'number') ? (lang === 'ar' ? 'متبقي ' + r.remaining + ' رسالة للمساعد النهارده' : r.remaining + ' assistant messages left today') : '';
+  if (r.draft && r.draft.amount) showDraft(r.draft); showChatDrafts(r);
     } catch (e) {
       addMsg('assistant', lang === 'ar' ? 'حصلت مشكلة في الاتصال، جرب تاني' : 'Connection problem, try again');
     }
-    $('#sendBtn').textContent = lang === 'ar' ? 'ابعت' : 'Send';
+    $('#sendBtn').disabled = false; $('#sendBtn').textContent = lang === 'ar' ? 'ابعت' : 'Send';
   };
   $('#chatText').onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#sendBtn').click(); } };
 $('#voiceBtn').onclick = () => {    if (voiceRec) { try { voiceRec.stop(); } catch (e) {} voiceRec = null; return; }
@@ -342,7 +378,9 @@ function renderSettings(main) {
   <p class="muted">${lang === 'ar' ? 'بيانات كل حساب معزولة تمامًا ولا تُشارك مع أي مستخدم آخر.' : 'Each account’s data is fully isolated and never shared with other users.'}</p>
   <h3>${lang === 'ar' ? 'المحادثة' : 'Chat'}</h3>
   <p class="muted">${lang === 'ar' ? 'المحادثة مع المساعد محفوظة على الجهاز ده بس.' : 'Your assistant chat is saved on this device only.'}</p>
-  <button class="ghost" id="clearChat">${t('clearChat')}</button>
+  <p class="muted" id="chatMemInfo">${lang === 'ar' ? 'المساعد فاكر ' + chatHist.length + ' رسالة من المحادثة دي.' : 'The assistant remembers ' + chatHist.length + ' messages from this chat.'}</p>
+<p class="muted">${lang === 'ar' ? 'المساعد بيستخدم بيانات حسابك ده بس، ومبيشوفش بيانات أي حساب تاني.' : "The assistant only uses this account's own data and never sees any other account's data."}</p>
+<button class="ghost" id="clearChat">${t('clearChat')}</button>
   <h3>${lang === 'ar' ? 'حذف الحساب' : 'Delete account'}</h3>
   <p class="muted">${lang === 'ar' ? 'بيتمسح الحساب وكل بياناته نهائيًا، ومش هترجع.' : 'Permanently deletes the account and all its data. This cannot be undone.'}</p>
   <button class="danger" id="delAcc">${lang === 'ar' ? 'حذف الحساب نهائيًا' : 'Delete account permanently'}</button>
@@ -417,7 +455,9 @@ $('#prefDhikrFreq').onchange = (e) => prefSave({ dhikrFreq: e.target.value });  
     if (!ok) return;
     chatHist = [];
     const k = chatKey();
-    if (k) localStorage.removeItem(k);
+      if (k) localStorage.removeItem(k);
+  const log = $('#chatLog'); if (log) log.innerHTML = '';
+  const info = $('#chatMemInfo'); if (info) info.textContent = lang === 'ar' ? 'المساعد فاكر 0 رسالة من المحادثة دي.' : 'The assistant remembers 0 messages from this chat.';
   };
     $('#delAcc').onclick = async () => {
           const ok = confirm(lang === 'ar' ? 'متأكد إنك عايز تمسح الأكونت وكل بياناته نهائياً؟' : 'Are you sure you want to permanently delete your account and all its data?');
