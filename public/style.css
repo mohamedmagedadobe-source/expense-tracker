@@ -109,3 +109,16 @@ label:has(> input[type="checkbox"]){font-size:15px;color:var(--text)}
 #main{padding:12px 12px 90px}
 .p4-map-row{flex-wrap:wrap}
 }
+/* Phase 5: install card, offline banner, bottom-nav guard (black & white only) */
+#p5OfflineBanner,.p5-offline{position:fixed;top:0;left:0;right:0;z-index:90;background:#111;color:#fff;border-bottom:2px solid #fff;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px;text-align:center}
+#p5OfflineBanner .btn,.p5-offline .btn{flex:0 0 auto;background:#fff;color:#111;border:1px solid #fff}
+body.is-offline #main{opacity:.92}
+body.is-offline .tabs{border-top-color:#fff}
+#p5InstallCard details{margin-top:8px}
+#p5InstallCard summary{cursor:pointer}
+#p5InstallCard ul{margin:8px 0;padding-inline-start:20px}
+@media (max-width:390px){
+.tabs button{padding:8px 2px;font-size:12px;min-width:0}
+#topbar{padding:8px 10px}
+.brand{font-size:16px}
+}
