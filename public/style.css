@@ -1,124 +1,248 @@
-:root{--bg:#0f1115;--surface:#1a1d24;--surface2:#22262f;--text:#f2f2f2;--muted:#9aa0ab;--accent:#ffffff;--on-accent:#111111;--border:#2c313c;--good:#22c55e;--bad:#ef4444}
-[data-theme="light"]{--bg:#f4f4f6;--surface:#ffffff;--surface2:#f0f0f3;--text:#111;--muted:#666;--accent:#111111;--on-accent:#ffffff;--border:#ddd}
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--text)}
+:root{--bg:#0D0F1A;--surface:#151827;--surface2:#1C2036;--text:#EDEFF7;--muted:#9AA0B5;--accent:#6366F1;--on-accent:#ffffff;--border:#262B45;--good:#22C55E;--bad:#EF4444;--primary:#6366F1;--primary-strong:#818CF8;--primary-soft:#23264A;color-scheme:dark}
+
+[data-theme="light"]{--bg:#F6F7FB;--surface:#FFFFFF;--surface2:#EEF0F8;--text:#14161F;--muted:#5B6070;--accent:#4F46E5;--on-accent:#ffffff;--border:#E4E7F0;--good:#22C55E;--bad:#EF4444;--primary:#4F46E5;--primary-strong:#3730A3;--primary-soft:#EEEDFE;color-scheme:light}
+
+*{box-sizing:border-box}body{margin:0;font-family:"IBM Plex Sans Arabic","Inter",system-ui,Arial,sans-serif;background:var(--bg);color:var(--text)}
+
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+
 #topbar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:10}
+
 .brand{font-weight:800;font-size:18px;display:flex;align-items:center;gap:10px}
+
 .avatar{width:36px;height:36px;border-radius:50%;object-fit:cover}
+
 .chip{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;cursor:pointer}
+
 #main{max-width:900px;margin:0 auto;padding:16px}
-.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:14px}
-h1{font-size:22px;margin:0 0 8px}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(20,22,31,.06),0 8px 24px rgba(20,22,31,.08)}
+
+h1{font-size:20px;margin:0 0 8px}h2{font-size:18px;margin:0 0 10px}h3{font-size:16px;margin:14px 0 6px}
+
 .muted{color:var(--muted);font-size:13px}.big{font-size:28px;font-weight:800}
+
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.stat{background:var(--surface2);border-radius:10px;padding:12px}
+
+.stat{background:var(--surface2);border-radius:12px;padding:12px}
+
 .stat .v{font-size:20px;font-weight:800}
-input,select,textarea{width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--surface2);color:var(--text);margin:4px 0 10px;font-size:15px}
+
+input,select,textarea{width:100%;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);color:var(--text);margin:4px 0 10px;font-size:15px}
+
 label{font-size:13px;color:var(--muted)}
+
 button.primary{background:var(--accent);color:var(--on-accent);border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;width:100%;font-size:16px}
-button.ghost{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:8px 12px;cursor:pointer}
-button.danger{color:var(--bad);background:transparent;border:1px solid var(--bad);border-radius:10px;padding:6px 10px;cursor:pointer}
+
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:12px;padding:8px 12px;cursor:pointer}
+
+button.danger{color:var(--bad);background:transparent;border:1px solid var(--bad);border-radius:12px;padding:6px 10px;cursor:pointer}
+
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.tabs button{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:8px 12px;cursor:pointer}
+
+.tabs button{background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:12px;padding:8px 12px;cursor:pointer}
+
 .tabs button.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+
 .row:last-child{border-bottom:0}
+
 .bar{height:10px;background:var(--surface2);border-radius:6px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--accent)}
+
 .neg{color:var(--bad)}.pos{color:var(--good)}
+
 .err{background:#3a1414;color:#ffb4b4;padding:10px;border-radius:10px;margin:8px 0}
+
 .okmsg{background:#12351f;color:#a7f3c7;padding:10px;border-radius:10px;margin:8px 0}
+
 .progress{height:12px;background:var(--surface2);border-radius:8px;overflow:hidden}.progress>i{display:block;height:100%;background:var(--accent)}
+
 @media(max-width:600px){.grid3{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}}
+
 .fab{position:fixed;bottom:20px;left:20px;z-index:100;width:56px;height:56px;border-radius:50%;background:var(--accent);color:var(--on-accent);border:0;font-size:26px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center}
+
 /* Phase 1 — big add buttons, dashboard, sidebar / bottom nav, FAB menu, spinner */
+
 button.big-green{background:var(--good);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;width:100%;font-size:16px}
+
 button.big-red{background:var(--bad);color:#fff;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer;width:100%;font-size:16px}
+
 .greet-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+
 .greet{font-size:20px;font-weight:800;margin:0}
+
 .privacy-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:6px 12px;cursor:pointer;width:auto;font-size:15px}
+
 .quick-actions{display:grid;gap:8px}
+
 .quick-row{display:flex;gap:8px;flex-wrap:wrap}
+
 .quick-row button{flex:1 1 120px}
+
 .fab-menu{position:fixed;bottom:86px;left:20px;z-index:101;display:none;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+
 .fab-menu.open{display:flex}
+
 .fab-menu button{width:190px;text-align:start}
+
 .spinner{width:20px;height:20px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;display:inline-block;vertical-align:middle}
+
 @keyframes spin{to{transform:rotate(360deg)}}
+
 @media(min-width:601px){
+
 .tabs{position:fixed;top:0;bottom:0;left:0;width:200px;flex-direction:column;align-items:stretch;gap:6px;padding:76px 12px 12px;background:var(--surface);border-right:1px solid var(--border);margin-bottom:0;z-index:5;flex-wrap:nowrap}
+
 .tabs button{text-align:start;border-radius:10px}
+
 body.has-nav #main{margin-left:200px;max-width:760px}
-}
-@media(max-width:600px){
-.tabs{position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--surface);border-top:1px solid var(--border);padding:8px 6px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:0}
-.tabs button{flex:1 1 0;min-width:0;padding:8px 4px;font-size:13px;overflow:hidden;text-overflow:ellipsis}
-#main{padding-bottom:84px}.row{flex-wrap:wrap}
-.fab{bottom:76px}
-.fab-menu{bottom:140px}
-#chatRow{display:flex;gap:8px;align-items:flex-end}
-#chatRow textarea{flex:1 1 auto;min-width:0;margin:0}
-#chatRow button{flex:0 0 auto}
-#chatLog p{overflow-wrap:anywhere}
+
 }
 
+@media(max-width:600px){
+
+.tabs{position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--surface);border-top:1px solid var(--border);padding:8px 6px;flex-wrap:nowrap;overflow-x:auto;margin-bottom:0}
+
+.tabs button{flex:1 1 0;min-width:0;padding:8px 4px;font-size:13px;overflow:hidden;text-overflow:ellipsis}
+
+#main{padding-bottom:84px}.row{flex-wrap:wrap}
+
+.fab{bottom:76px}
+
+.fab-menu{bottom:140px}
+
+#chatRow{display:flex;gap:8px;align-items:flex-end}
+
+#chatRow textarea{flex:1 1 auto;min-width:0;margin:0}
+
+#chatRow button{flex:0 0 auto}
+
+#chatLog p{overflow-wrap:anywhere}
+
+}
+
+
 /* Phase 2 — tasks, goals v2, habits, reminders */
+
 .p2-task{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+
 .p2-task:last-child{border-bottom:0}
+
 .p2-check{width:28px;height:28px;min-width:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface2);color:var(--text);cursor:pointer;font-size:15px}
+
 .p2-task-body{flex:1;min-width:0}
+
 .p2-task-title{font-weight:600;overflow-wrap:anywhere}
+
 .p2-done .p2-task-title{text-decoration:line-through;color:var(--muted)}
+
 .p2-done .p2-check{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
 .p2-prio{font-size:12px;border:1px solid var(--border);border-radius:20px;padding:3px 8px;white-space:nowrap;color:var(--muted)}
+
 .p2-prio-high{border-color:var(--bad);color:var(--bad)}
+
 .p2-goal{border-top:1px solid var(--border);padding-top:10px;margin-top:10px}
+
 .p2-goal:first-child{border-top:0;margin-top:0;padding-top:0}
+
 .stat{min-width:0}
+
 input[type="checkbox"]{width:auto;margin:0 6px 0 0;vertical-align:middle}
+
 label:has(> input[type="checkbox"]){font-size:15px;color:var(--text)}
+
 #p2Banner{position:fixed;top:0;left:0;right:0;z-index:200;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);padding:12px 16px}
+
 #p2Banner button{background:transparent;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:4px 10px;cursor:pointer}
+
 .card .tabs{position:static;width:auto;flex-direction:row;flex-wrap:wrap;overflow-x:visible;background:transparent;border:0;padding:0;margin-bottom:12px;z-index:auto}
+
 .card .tabs button{flex:0 0 auto;min-width:0;padding:8px 12px;font-size:14px;overflow:visible;text-overflow:clip}
+
 @media(max-width:600px){
+
 .p2-task{flex-wrap:wrap}
+
 .stat .v{font-size:17px}
+
 }
-/* Phase 4 — bank SMS + smart notifications (black & white, same variables) */
+
+/* Phase 4 — bank SMS + smart notifications (Royal Indigo, same variables) */
+
 #p4Sms textarea{min-height:110px;resize:vertical}
+
 .p4-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
 .p4-grid label{display:block}
+
 .p4-pending{border-color:var(--accent)}
+
 .p4-err{background:#3a1414;color:#ffb4b4;padding:10px;border-radius:10px;margin:8px 0}
+
 .p4-ok{background:#12351f;color:#a7f3c7;padding:10px;border-radius:10px;margin:8px 0}
+
 .p4-src{white-space:pre-wrap;word-break:break-word}
+
 .p4-map-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)}
+
 .p4-map-row:last-child{border-bottom:0}
+
 .p4-map-row .btn{flex:0 0 auto}
+
 .p4-tog{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--border);color:var(--text);font-size:14px}
+
 .p4-tog input{width:auto;margin:2px 0 0}
-.p4-perm{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px;margin:8px 0}
+
+.p4-perm{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px;margin:8px 0}
+
 .p4-perm p{margin:0 0 10px}
+
 #p4Banner{position:fixed;top:0;left:0;right:0;z-index:200;display:none;align-items:center;justify-content:space-between;gap:10px;background:var(--accent);color:var(--on-accent);padding:12px 16px;font-size:14px;font-weight:600}
+
 #p4Banner button{background:transparent;border:0;color:inherit;font-size:20px;cursor:pointer}
+
 #p4Sms .btn,#p4NotifCard .btn{width:auto}
+
 @media(max-width:600px){
+
 .p4-grid{grid-template-columns:1fr}
+
 #p4Sms textarea{font-size:16px}
+
 .tabs{overflow-x:auto;flex-wrap:nowrap}
+
 .tabs button{flex:1 0 auto;min-width:0;padding:9px 6px;font-size:12px;white-space:nowrap}
+
 #main{padding:12px 12px 90px}
+
 .p4-map-row{flex-wrap:wrap}
+
 }
-/* Phase 5: install card, offline banner, bottom-nav guard (black & white only) */
+
+/* Phase 5: install card, offline banner, bottom-nav guard (Royal Indigo only) */
+
 #p5OfflineBanner,.p5-offline{position:fixed;top:0;left:0;right:0;z-index:90;background:#111;color:#fff;border-bottom:2px solid #fff;padding:10px 12px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:14px;text-align:center}
+
 #p5OfflineBanner .btn,.p5-offline .btn{flex:0 0 auto;background:#fff;color:#111;border:1px solid #fff}
+
 body.is-offline #main{opacity:.92}
+
 body.is-offline .tabs{border-top-color:#fff}
+
 #p5InstallCard details{margin-top:8px}
+
 #p5InstallCard summary{cursor:pointer}
+
 #p5InstallCard ul{margin:8px 0;padding-inline-start:20px}
+
 @media (max-width:390px){
+
 .tabs button{padding:8px 2px;font-size:12px;min-width:0}
+
 #topbar{padding:8px 10px}
+
 .brand{font-size:16px}
+
 }
